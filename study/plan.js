@@ -141,6 +141,33 @@
     return { kid, today, info, itemsOn, restName, firstDate, lastDate };
   }
 
+  /* ===== 하루 결과와 도장 =====
+     진도형은 못 한 회차가 뒤로 밀리므로, 지난 날 칸에는 한 것만 남는다.
+     그래서 "그날 아침 기준 계획"(그날 이전 완료 기록만으로 계산한 그날 할 일)과 실제 완료를 비교한다.
+     - items: 그날 계획된 할 일(done 표시) + 계획에 없었지만 그날 한 것(extra)
+     - stamp: 그날 계획된 할 일이 하나 이상 있고 모두 그날 했으면 true */
+  function dayResult(data, kid, date) {
+    const before = { ...data, done: (data.done || []).filter((d) => d.date < date) };
+    const planned = buildPlan(before, kid, date).itemsOn(date);
+    const doneToday = (data.done || []).filter((d) => d.kid === kid && d.date === date);
+    const key = (bookId, seq) => bookId + '|' + (seq === '' || seq == null ? '' : Number(seq));
+    const doneKeys = new Set(doneToday.map((d) => key(d.bookId, d.seq)));
+    const items = planned.map((it) => ({ ...it, done: doneKeys.has(key(it.bookId, it.seq)), extra: false }));
+    const plannedKeys = new Set(items.map((it) => key(it.bookId, it.seq)));
+    const actual = buildPlan(data, kid, date).itemsOn(date);
+    for (const it of actual) if (it.done && !plannedKeys.has(key(it.bookId, it.seq))) items.push({ ...it, extra: true });
+    const plannedN = planned.length, doneN = items.filter((x) => !x.extra && x.done).length;
+    return { items, planned: plannedN, done: doneN, stamp: plannedN > 0 && doneN === plannedN };
+  }
+
+  // 그 주(월~일) 도장 수
+  function weekStamps(data, kid, anyDate, today) {
+    const mon = mondayOf(anyDate);
+    let n = 0;
+    for (let i = 0; i < 7; i++) { const d = addDays(mon, i); if (d <= today && dayResult(data, kid, d).stamp) n++; }
+    return n;
+  }
+
   // 요일별 기본 시간표: 진행 중인 교재의 요일별 분 (주간 계획 × 회차당분)
   function weeklyMinutes(data, kid) {
     return (data.books || []).filter((b) => b.kid === kid && statusOf(b) === '진행').map((b) => ({ book: b, mins: weekOf(b).map((n) => n * (Number(b.min) || 0)) }));
@@ -178,7 +205,7 @@
     return { kids, books, units, rest, done: [] };
   }
 
-  const api = { pad, addDays, daysBetween, dow, mondayOf, maxDate, DAY_KEYS, DAY_NAMES, weekOf, isDaily, statusOf, restOn, buildPlan, weeklyMinutes, makeSeed };
+  const api = { pad, addDays, daysBetween, dow, mondayOf, maxDate, DAY_KEYS, DAY_NAMES, weekOf, isDaily, statusOf, restOn, buildPlan, dayResult, weekStamps, weeklyMinutes, makeSeed };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Plan = api;
 })(this);

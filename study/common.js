@@ -4,7 +4,7 @@
 const CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbyYAv09xmTxn2lfsCTbpBkkCF9p4Ad3Wg3OKDJSuc5R4ShhDGjos-OS-dqrlMOXMlXWmg/exec',   // Apps Script 웹 앱 URL (…/exec). 비워 두면 이 기기에만 저장하는 체험 모드
   SHEET_URL: 'https://docs.google.com/spreadsheets/d/1XWOvHjr2FJlr2CWJmWe8UOz5r8azKojw6QVKC53-ssM/edit', // 부모 화면의 "시트 열기" 링크 (선택)
-  SUBJECT_COLORS: { 영어: '#2f6fd6', 수학: '#d65a3f', 국어: '#1f8a5b', 과학: '#7a4fc9', 사회: '#b7791f' },
+  SUBJECT_COLORS: { 영어: '#2f6fd6', 수학: '#e8603f', 국어: '#24865a', 과학: '#7a4fc9', 사회: '#b7791f' },
   OTHER_COLORS: ['#0f8b8d', '#c2417a', '#5b6b2f', '#7a5c3e'],
 };
 
@@ -188,4 +188,32 @@ function modeBanner() {
   if (SAMPLE != null) return el('div', { class: 'banner' }, '샘플 모드예요. 연습용 예시 기록이라 진짜 공부 기록과 상관없어요. 여기서 누른 것은 이 기기에만 저장돼요.');
   if (DEMO) return el('div', { class: 'banner' }, '체험 모드예요. 기록이 이 기기에만 저장돼요. common.js의 API_URL을 채우면 구글 시트에 저장돼요.');
   return null;
+}
+
+/* ===== 꾸밈 도우미 ===== */
+// 이름 뒤 부르는 말: 받침 있으면 '아', 없으면 '야' (우빈아, 윤서야)
+function callName(name) {
+  const s = String(name || ''); const c = s.charCodeAt(s.length - 1);
+  if (c >= 0xac00 && c <= 0xd7a3) return s + ((c - 0xac00) % 28 ? '아' : '야');
+  return s;
+}
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs = {}, ...children) {
+  const n = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  for (const c of children.flat(Infinity)) if (c != null) n.append(c);
+  return n;
+}
+const ICONS = {
+  star: () => svg('svg', { class: 'icon', viewBox: '0 0 24 24', fill: '#ffc93c', stroke: '#d99a00', 'stroke-width': '1.5', 'aria-hidden': 'true' }, svg('path', { d: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z' })),
+  check: () => svg('svg', { width: 26, height: 26, viewBox: '0 0 24 24', fill: 'none', stroke: '#fff', 'stroke-width': '3', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, svg('path', { d: 'M5 12.5l4.5 4.5L19 7.5' })),
+  book: () => svg('svg', { width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: '#fff', 'stroke-width': '2.2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, svg('path', { d: 'M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z' }), svg('path', { d: 'M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z' })),
+};
+// 진행 고리 (n/total)
+function ring(n, total) {
+  const c = 2 * Math.PI * 34;
+  return svg('svg', { width: 84, height: 84, viewBox: '0 0 84 84', role: 'img', 'aria-label': `${total}개 중 ${n}개 했어요`, style: 'flex:none' },
+    svg('circle', { cx: 42, cy: 42, r: 34, fill: 'none', stroke: 'rgba(255,255,255,.25)', 'stroke-width': 10 }),
+    svg('circle', { cx: 42, cy: 42, r: 34, fill: 'none', stroke: '#ffc93c', 'stroke-width': 10, 'stroke-linecap': 'round', 'stroke-dasharray': `${(c * n / (total || 1)).toFixed(1)} ${c.toFixed(1)}`, transform: 'rotate(-90 42 42)' }),
+    svg('text', { x: 42, y: 49, 'text-anchor': 'middle', 'font-family': 'Jua, sans-serif', 'font-size': 22, fill: '#fff' }, `${n}/${total}`));
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f6f4ef">
+<meta name="theme-color" content="#fff7eb">
 <title>공부 계획표</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/kid-32.png">
@@ -11,34 +11,43 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="공부">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
   <header>
-    <h1 id="title">공부 계획표</h1>
-    <div class="today" id="today"></div>
+    <div>
+      <h1 id="title">공부 계획표</h1>
+      <p class="today" id="today"></p>
+    </div>
+    <div class="pill" id="stampPill" hidden></div>
   </header>
   <div id="banner"></div>
   <div id="kidPick" style="margin-bottom:12px"></div>
 
-  <section class="card">
-    <h2>오늘 할 일</h2>
-    <div id="todayBox"></div>
-    <div class="msg" id="todayMsg"></div>
-  </section>
-
-  <section class="card">
-    <div class="card-head">
-      <h2 id="weekTitle">이번 주</h2>
-      <div>
-        <button class="small-btn" type="button" id="prevWeek" aria-label="지난주">◀</button>
-        <button class="small-btn" type="button" id="thisWeek">이번 주</button>
-        <button class="small-btn" type="button" id="nextWeek" aria-label="다음 주">▶</button>
-      </div>
+  <div class="cols">
+    <div>
+      <div id="hero"></div>
+      <h2 style="margin-top:4px">오늘의 미션</h2>
+      <div id="todayBox"></div>
+      <div class="msg" id="todayMsg"></div>
     </div>
-    <div id="weekBox"></div>
-  </section>
+    <section class="card">
+      <div class="card-head">
+        <h2 id="weekTitle">이번 주</h2>
+        <div>
+          <button class="small-btn" type="button" id="prevWeek" aria-label="지난주">◀</button>
+          <button class="small-btn" type="button" id="thisWeek">이번 주</button>
+          <button class="small-btn" type="button" id="nextWeek" aria-label="다음 주">▶</button>
+        </div>
+      </div>
+      <div id="weekBox"></div>
+      <p class="hint" style="margin:10px 0 0">그날 할 일을 그날 다 하면 별 도장을 받아요.</p>
+    </section>
+  </div>
 
   <section class="card">
     <h2>전체 로드맵</h2>
@@ -63,6 +72,8 @@ let data = { kids: [], books: [], units: {}, done: [], rest: [] };
 const ui = { kid: new URLSearchParams(location.search).get('kid') || store.get('study-kid') || '', week: '' };
 let busy = false;
 
+// '이우빈' → '우빈' (아이 칸 값이 이름 끝에 있으면 그걸 부른다)
+function shortName(name, kid) { return kid && String(name).endsWith(kid) ? kid : name; }
 function kids() { return data.kids.length ? data.kids : [...new Set(data.books.map((b) => b.kid))].map((k) => ({ kid: k, name: k })); }
 function currentKid() {
   const ks = kids();
@@ -91,11 +102,17 @@ function render() {
   const kid = currentKid();
   const ks = kids();
   $('kidPick').replaceChildren(...(ks.length > 1 ? ks.map((k) => el('button', { type: 'button', class: 'small-btn', 'aria-pressed': String(k.kid === kid), onclick: () => { ui.kid = k.kid; store.set('study-kid', k.kid); render(); } }, k.name || k.kid)) : []));
-  $('title').textContent = kid ? `${kid} 공부 계획표` : '공부 계획표';
+  const kidName = (ks.find((k) => k.kid === kid) || {}).name || kid;
+  $('title').textContent = kid ? `${callName(shortName(kidName, kid))}, 안녕!` : '공부 계획표';
   if (!data.books.some((b) => b.kid === kid)) {
+    $('hero').replaceChildren();
+    $('stampPill').hidden = true;
     for (const id of ['todayBox', 'weekBox', 'roadmap', 'allDays']) $(id).replaceChildren(el('div', { class: 'empty' }, '아직 공부 계획이 없어요. 엄마 아빠가 부모 화면에서 계획을 넣어 줄 거예요.'));
     return;
   }
+  const stamps = Plan.weekStamps(data, kid, t, t);
+  $('stampPill').hidden = false;
+  $('stampPill').replaceChildren(ICONS.star(), `이번 주 도장 ${stamps}개`);
   const plan = Plan.buildPlan(data, kid, t);
   renderToday(plan, t);
   renderWeek(plan, t);
@@ -107,7 +124,9 @@ function render() {
 function renderToday(plan, t) {
   const box = $('todayBox');
   const items = plan.itemsOn(t);
+  $('today').textContent = showDateFull(t) + (items.length ? ` · 오늘 할 일 ${items.length}개` : '');
   if (!items.length) {
+    $('hero').replaceChildren();
     let next = '';
     for (let d = Plan.addDays(t, 1), i = 0; i < 60 && !next; i++, d = Plan.addDays(d, 1)) if (plan.itemsOn(d).length) next = d;
     const why = plan.restName(t);
@@ -118,26 +137,25 @@ function renderToday(plan, t) {
   }
   const doneN = items.filter((x) => x.done).length;
   const leftMin = items.filter((x) => !x.done).reduce((s, x) => s + x.min, 0);
-  box.replaceChildren(
-    el('div', { class: 'summary' },
-      el('div', { class: 'count' }, `${items.length}개 중 ${doneN}개 했어요`),
-      el('div', { class: 'bar' }, el('div', { style: `width:${(doneN / items.length) * 100}%` })),
-      el('div', { class: 'muted' }, leftMin ? `남은 시간 약 ${fmtMin(leftMin)}` : '')),
-    el('div', { class: 'tasks' }, items.map((it) => taskCard(it, t))),
-    ...(doneN === items.length ? [el('div', { class: 'cheer' }, '오늘 공부 끝! 정말 잘했어요 👏')] : []),
-  );
+  const all = doneN === items.length;
+  $('hero').replaceChildren(el('div', { class: 'hero' + (all ? ' all-done' : '') },
+    ring(doneN, items.length),
+    el('div', {},
+      el('div', { class: 'big' }, all ? '오늘 공부 끝! 최고예요' : doneN === 0 ? '시작해 볼까요?' : '좋아요, 계속 가 봐요!'),
+      el('div', { class: 'sub' }, all ? '오늘의 별 도장을 받았어요' : `${items.length}개 중 ${doneN}개 했어요 · 남은 시간 약 ${fmtMin(leftMin)}`))));
+  box.replaceChildren(el('div', { class: 'tasks' }, items.map((it) => taskCard(it, t))));
 }
 
 function taskCard(it, t) {
   const b = it.book;
   return el('div', { class: 'task' + (it.done ? ' is-done' : ''), style: `--c:${subjectColor(b.subject)}` },
-    el('div', { class: 'stripe' }),
-    el('div', {},
+    el('div', { class: 'ic' }, it.done ? ICONS.check() : ICONS.book()),
+    el('div', { class: 'body' },
       el('div', { class: 'book' }, `${b.subject} · ${b.title}`),
       el('div', { class: 'what' }, it.text || b.title),
       el('div', { class: 'time' }, `약 ${fmtMin(it.min)}`)),
     el('button', { class: 'done-btn', type: 'button', 'aria-pressed': String(it.done), onclick: () => toggle(it, t) },
-      it.done ? ['✓ 했어요', el('small', {}, '잘못 눌렀으면 다시 누르기')] : '다 했어요'),
+      it.done ? ['했어요!', el('small', {}, '잘못 눌렀으면 다시 누르기')] : '다 했어요'),
   );
 }
 
@@ -168,19 +186,27 @@ function renderWeek(plan, t) {
   const days = Array.from({ length: 7 }, (_, i) => Plan.addDays(mon, i));
   const shown = days.filter((d, i) => i < 5 || plan.itemsOn(d).length); // 토·일은 할 일이 있을 때만
   $('weekTitle').textContent = mon === Plan.mondayOf(t) ? '이번 주' : `${showDate(mon)} ~ ${showDate(days[6])}`;
+  const kid = currentKid();
   $('weekBox').replaceChildren(el('div', { class: 'week', style: `--cols:${shown.length}` }, shown.map((d) => {
-    const items = plan.itemsOn(d);
+    // 오늘까지는 "그날 아침 계획"과 비교해 도장·못 한 것을 보여 준다 (진도형은 밀려서 다음 날로 감)
+    const r = d <= t ? Plan.dayResult(data, kid, d) : null;
+    const items = r ? r.items : plan.itemsOn(d);
     const rest = plan.restName(d);
     const mins = items.reduce((s, x) => s + x.min, 0);
+    const stampCls = r && r.stamp ? ' on' : d === t && items.length ? ' today' : '';
+    const label = r && r.stamp ? '도장 받았어요' : d === t && items.length ? '오늘 다 하면 도장' : d < t && r && r.planned ? '도장 없음' : '';
     return el('div', { class: 'day' + (d === t ? ' is-today' : '') + (!items.length ? ' is-rest' : '') },
-      el('div', { class: 'dh' }, el('span', {}, (d === t ? '오늘 ' : '') + showDate(d, true)), mins ? el('span', { class: 'mins' }, fmtMin(mins)) : null),
+      el('div', { class: 'dh' },
+        el('div', { class: 'stamp' + stampCls, title: label, 'aria-label': label || null, role: label ? 'img' : null }, r && r.stamp ? ICONS.star() : null),
+        el('b', {}, (d === t ? '오늘 ' : '') + `${Number(d.slice(5, 7))}/${Number(d.slice(8))} (${Plan.DAY_NAMES[Plan.dow(d)]})`),
+        mins ? el('span', { class: 'mins' }, fmtMin(mins)) : null),
       items.length
-        ? el('ul', {}, items.map((it) => {
+        ? items.map((it) => {
             const missed = d < t && !it.done;
-            return el('li', { class: it.done ? 'done' : missed ? 'missed' : '', style: `--c:${subjectColor(it.book.subject)}` },
-              el('span', { class: 'b' }, it.book.title),
-              it.done ? el('span', { class: 'mark' }, '✓ ') : null, it.text || it.book.title, missed ? ' (못 했어요)' : '');
-          }))
+            return el('div', { class: 'it' + (it.done ? ' done' : missed ? ' missed' : ''), style: `--c:${subjectColor(it.book.subject)}` },
+              el('span', { class: 'b' }, it.book.title + (it.extra ? ' · 더 했어요' : missed ? ' · 못 했어요' : '')),
+              (it.done ? '✓ ' : '') + (it.text || it.book.title));
+          })
         : el('div', { class: 'rest-name' }, rest ? `쉬는 날 · ${rest}` : '쉬는 날'));
   })));
 }
@@ -272,8 +298,9 @@ function renderAllDays(plan, t) {
   const from = starts[0] || t;
   const to = Plan.maxDate(plan.lastDate, t);
   const byMonth = new Map();
+  const kid = currentKid();
   for (let d = from; d <= to; d = Plan.addDays(d, 1)) {
-    const items = plan.itemsOn(d);
+    const items = d <= t ? Plan.dayResult(data, kid, d).items : plan.itemsOn(d);
     if (!items.length) continue;
     const ym = d.slice(0, 7);
     if (!byMonth.has(ym)) byMonth.set(ym, []);
@@ -290,7 +317,7 @@ function renderAllDays(plan, t) {
         el('div', { class: 'items' }, items.map((it) => {
           const missed = d < t && !it.done;
           return el('span', { class: 'it' + (it.done ? ' done' : missed ? ' missed' : ''), style: `--c:${subjectColor(it.book.subject)}` },
-            (it.done ? '✓ ' : '') + `${it.book.title} ${it.text}`);
+            (it.done ? '✓ ' : '') + `${it.book.title} ${it.text}` + (missed ? ' (못 했어요)' : ''));
         }))))));
   }));
 }

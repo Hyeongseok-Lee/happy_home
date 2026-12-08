@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f6f4ef">
+<meta name="theme-color" content="#f7f4ee">
 <meta name="robots" content="noindex">
 <title>공부 계획 (부모)</title>
 <link rel="manifest" href="manifest-parent.webmanifest">
@@ -12,13 +12,19 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="공부 관리">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="parent-bg">
 <main>
   <header>
-    <h1>공부 계획 관리 <span class="muted" style="font-size:16px;font-weight:400">부모 화면</span></h1>
-    <div class="today" id="today"></div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <h1>공부 관리</h1>
+      <span class="lock-chip">부모 화면</span>
+      <span class="today" id="today" style="margin:0"></span>
+    </div>
   </header>
   <div id="banner"></div>
   <div id="kidPick" style="margin-bottom:8px"></div>
@@ -36,7 +42,7 @@
 <script>
 let data = { kids: [], books: [], units: {}, done: [], rest: [] };
 const TABS = [['status', '진도 현황'], ['done', '완료 기록'], ['books', '교재'], ['rest', '쉬는 날'], ['time', '시간표']];
-const ui = { tab: location.hash.slice(1) || 'status', kid: store.get('study-kid') || '', doneDate: todayStr(), editing: null, timeWeek: '' };
+const ui = { tab: location.hash.slice(1) || store.get('study-parent-tab') || 'status', kid: store.get('study-kid') || '', doneDate: todayStr(), editing: null, timeWeek: '' };
 if (!TABS.some(([k]) => k === ui.tab)) ui.tab = 'status';
 
 const kids = () => (data.kids.length ? data.kids : [...new Set(data.books.map((b) => b.kid))].map((k) => ({ kid: k, name: k })));
@@ -80,7 +86,7 @@ function render() {
   $('today').textContent = '오늘 ' + showDateFull(todayStr());
   const ks = kids(), kid = currentKid();
   $('kidPick').replaceChildren(...(ks.length > 1 ? ks.map((k) => el('button', { type: 'button', class: 'small-btn', 'aria-pressed': String(k.kid === kid), onclick: () => { ui.kid = k.kid; store.set('study-kid', k.kid); ui.editing = null; render(); } }, k.name || k.kid)) : []));
-  $('tabs').replaceChildren(...TABS.map(([k, name]) => el('button', { type: 'button', 'aria-pressed': String(ui.tab === k), onclick: () => { ui.tab = k; history.replaceState(null, '', location.search + '#' + k); render(); } }, name)));
+  $('tabs').replaceChildren(...TABS.map(([k, name]) => el('button', { type: 'button', 'aria-pressed': String(ui.tab === k), onclick: () => { ui.tab = k; store.set('study-parent-tab', k); history.replaceState(null, '', location.search + '#' + k); render(); } }, name)));
   const view = { status: viewStatus, done: viewDone, books: viewBooks, rest: viewRest, time: viewTime }[ui.tab];
   $('view').replaceChildren(...view());
 }
@@ -99,20 +105,48 @@ function viewStatus() {
   }
   const kid = currentKid();
   const plan = Plan.buildPlan(data, kid, t);
-  // 최근 7일
+  // 최근 7일: 그날 아침 계획과 비교 (진도형도 못 한 것이 보인다)
   const recent = [];
+  let lastPast = null;
   for (let i = 6; i >= 0; i--) {
     const d = Plan.addDays(t, -i);
-    const items = plan.itemsOn(d);
-    if (!items.length) continue;
-    const doneItems = items.filter((x) => x.done);
-    const missed = d < t ? items.filter((x) => !x.done) : [];
-    recent.push(el('tr', {},
+    const r = Plan.dayResult(data, kid, d);
+    if (!r.items.length) continue;
+    if (d < t) lastPast = [d, r];
+    const doneItems = r.items.filter((x) => x.done);
+    const missed = d < t ? r.items.filter((x) => !x.done) : [];
+    recent.push(el('tr', d === t ? { style: 'background:#fff8e1' } : {},
       el('td', { style: 'white-space:nowrap' }, (d === t ? '오늘 ' : '') + showDate(d, true)),
       el('td', { class: 'num' }, `${doneItems.length}개`),
       el('td', { class: 'num' }, fmtMin(doneItems.reduce((s, x) => s + x.min, 0))),
-      el('td', {}, missed.length ? el('span', { style: 'color:var(--bad)' }, '못 함: ' + missed.map((x) => `${x.book.title} ${x.text}`).join(', ')) : d === t ? `남은 것 ${items.length - doneItems.length}개` : '다 했어요')));
+      el('td', {}, r.stamp ? el('span', { title: '도장', style: 'display:inline-flex;vertical-align:-5px' }, ICONS.star()) : null),
+      el('td', {}, missed.length ? el('span', { style: 'color:var(--bad)' }, '못 함: ' + missed.map((x) => `${x.book.title} ${x.text}`).join(', ')) : d === t ? (r.items.length > doneItems.length ? `남은 것 ${r.items.length - doneItems.length}개` : '다 했어요') : el('span', { style: 'color:var(--ok-ink);font-weight:700' }, '다 했어요'))));
   }
+  // 요약 칸
+  const todayItems = plan.itemsOn(t), todayDone = todayItems.filter((x) => x.done);
+  const left = todayItems.filter((x) => !x.done);
+  const mon = Plan.mondayOf(t);
+  let weekDone = 0, weekPlan = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = Plan.addDays(mon, i);
+    const all = d <= t ? Plan.dayResult(data, kid, d).items : plan.itemsOn(d);
+    weekPlan += all.filter((x) => !x.extra).reduce((s, x) => s + x.min, 0); // 계획: 그날 아침 계획 기준
+    weekDone += all.filter((x) => x.done).reduce((s, x) => s + x.min, 0);     // 한 시간: 더 한 것 포함
+  }
+  const lastMissed = lastPast ? lastPast[1].items.filter((x) => !x.done) : [];
+  const tiles = el('div', { class: 'tiles' },
+    el('div', { class: 'tile' + (todayItems.length && !left.length ? ' good' : '') },
+      el('div', { class: 'k' }, '오늘'),
+      el('div', { class: 'v' }, todayItems.length ? (left.length ? `${todayItems.length}개 중 ${todayDone.length}개 했어요` : '다 했어요') : '공부하는 날이 아니에요'),
+      el('div', { class: 'n' }, left.length ? '남은 것: ' + left.map((x) => x.book.title).join(', ') : plan.restName(t) ? `쉬는 날 (${plan.restName(t)})` : '')),
+    el('div', { class: 'tile' + (lastPast ? (lastMissed.length ? ' alert' : ' good') : '') },
+      el('div', { class: 'k' }, lastPast ? `지난 공부하는 날 · ${showDate(lastPast[0], true)}` : '지난 공부하는 날'),
+      el('div', { class: 'v' }, !lastPast ? '최근 7일에 없어요' : lastMissed.length ? `${lastMissed.length}개 못 했어요` : '다 했어요'),
+      el('div', { class: 'n' }, lastMissed.length ? lastMissed.map((x) => `${x.book.title} ${x.text}`).join(', ') + ' (진도형은 뒤로 밀렸어요)' : '')),
+    el('div', { class: 'tile' },
+      el('div', { class: 'k' }, `이번 주 공부 시간 · 도장 ${Plan.weekStamps(data, kid, t, t)}개`),
+      el('div', { class: 'v' }, fmtMin(weekDone) || '0분', el('small', {}, ` / 계획 ${fmtMin(weekPlan)}`)),
+      el('div', { class: 'bar', style: '--c:var(--blue);margin-top:6px' }, el('div', { style: `width:${weekPlan ? Math.min(100, (weekDone / weekPlan) * 100) : 0}%` }))));
   const infos = Object.values(plan.info).sort((a, b) => String(a.book.track).localeCompare(String(b.book.track)) || (Number(a.book.order) || 0) - (Number(b.book.order) || 0));
   const rows = infos.map((x) => {
     const b = x.book, st = Plan.statusOf(b);
@@ -126,12 +160,12 @@ function viewStatus() {
       el('td', { style: 'white-space:nowrap' }, x.finished ? `${showDateFull(x.end)} 끝남` : x.end ? showDateFull(x.end) : st === '진행' ? '정할 수 없음 (주간 계획 확인)' : '—'),
       el('td', {}, el('span', { class: 'status-tag ' + st }, st)));
   });
-  return [
-    el('section', { class: 'card' }, el('h2', {}, '최근 7일'),
-      recent.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, '날짜'), el('th', { class: 'num' }, '한 것'), el('th', { class: 'num' }, '시간'), el('th', {}, ''))), el('tbody', {}, recent))) : el('div', { class: 'empty' }, '최근 7일에 공부하는 날이 없었어요.'),
-      el('p', { class: 'hint' }, '진도형 교재는 못 한 회차가 다음 공부하는 날로 자동으로 밀려요. 그래서 지난 날에는 매일형(단어·연산)만 "못 함"으로 남아요.')),
-    el('section', { class: 'card' }, el('h2', {}, '교재별 진도'),
-      el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, '교재'), el('th', {}, '진도'), el('th', {}, '다음 회차'), el('th', {}, '끝나는 날 예정'), el('th', {}, '상태'))), el('tbody', {}, rows)))),
+  return [tiles, el('div', { class: 'cols' },
+    el('section', { class: 'card', style: 'flex:1 1 420px' }, el('h2', {}, '최근 7일'),
+      recent.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, '날짜'), el('th', { class: 'num' }, '한 것'), el('th', { class: 'num' }, '시간'), el('th', {}, '도장'), el('th', {}, ''))), el('tbody', {}, recent))) : el('div', { class: 'empty' }, '최근 7일에 공부하는 날이 없었어요.'),
+      el('p', { class: 'hint' }, '"못 함"은 그날 아침 계획에 있었는데 안 한 것이에요. 진도형 교재의 못 한 회차는 다음 공부하는 날로 자동으로 밀려요. 도장은 그날 계획을 그날 다 했을 때 찍혀요.')),
+    el('section', { class: 'card', style: 'flex:2 1 560px' }, el('h2', {}, '교재별 진도'),
+      el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, '교재'), el('th', {}, '진도'), el('th', {}, '다음 회차'), el('th', {}, '끝나는 날 예정'), el('th', {}, '상태'))), el('tbody', {}, rows))))),
   ];
 }
 
@@ -145,7 +179,7 @@ function viewDone() {
   const items = plan.itemsOn(d);
   const list = items.map((it) => el('div', { class: 'done-row', style: color(it.book) },
     el('div', { class: 'stripe' }),
-    el('div', {}, el('div', {}, el('b', {}, it.book.title), ' ', it.text), el('div', { class: 'by' }, `약 ${fmtMin(it.min)}` + (it.done ? ` · ${it.doneBy || ''}가 눌렀어요` : ''))),
+    el('div', { class: 'grow' }, el('div', {}, el('b', {}, it.book.title), ' ', it.text), el('div', { class: 'by' }, `약 ${fmtMin(it.min)}` + (it.done ? ` · ${it.doneBy || ''}가 눌렀어요` : ''))),
     el('button', { type: 'button', class: 'toggle' + (it.done ? ' on' : ''), onclick: () => set(it, !it.done) }, it.done ? '✓ 했음' : '안 했음')));
   // 진도형: 이 날 한 것으로 적을 수 있는 다음 회차 (지난 날은 못 한 회차가 이미 뒤로 밀려 있으므로)
   const extra = Object.values(plan.info).filter((x) => !x.daily && x.next && Plan.statusOf(x.book) === '진행')
@@ -154,7 +188,7 @@ function viewDone() {
     .filter((x) => !Object.values(plan.info).some((y) => !y.daily && y.book.track && y.book.track === x.book.track && (Number(y.book.order) || 0) < (Number(x.book.order) || 0) && Plan.statusOf(y.book) === '진행' && !y.finished))
     .map((x) => el('div', { class: 'done-row', style: color(x.book) },
       el('div', { class: 'stripe' }),
-      el('div', {}, el('b', {}, x.book.title), ' ', x.next.text, el('div', { class: 'by' }, x.next.date ? `지금 계획: ${showDate(x.next.date, true)}` : '')),
+      el('div', { class: 'grow' }, el('b', {}, x.book.title), ' ', x.next.text, el('div', { class: 'by' }, x.next.date ? `지금 계획: ${showDate(x.next.date, true)}` : '')),
       el('button', { type: 'button', class: 'toggle', onclick: () => set({ bookId: x.book.id, seq: x.next.seq }, true) }, '+ 이 날 했음')));
   return [el('section', { class: 'card' },
     el('h2', {}, '날짜별 완료 기록'),
@@ -433,7 +467,7 @@ function viewTime() {
     el('section', { class: 'card' }, el('h2', {}, '주마다 공부 시간'),
       el('div', { class: 'table-wrap' }, el('table', {}, el('tbody', {}, weeks.map(([w, m]) => el('tr', { style: w === Plan.mondayOf(t) ? 'background:#fff7e0' : '' },
         el('td', { style: 'white-space:nowrap' }, `${showDateFull(w).replace(/ \(.\)$/, '')} 주`),
-        el('td', { style: 'width:60%' }, el('div', { class: 'bar' }, el('div', { style: `width:${(m / maxM) * 100}%` }))),
+        el('td', { style: 'width:60%' }, el('div', { class: 'bar', style: '--c:#9dbcef' }, el('div', { style: `width:${(m / maxM) * 100}%` }))),
         el('td', { class: 'num' }, fmtMin(m)))))))),
   ];
 }

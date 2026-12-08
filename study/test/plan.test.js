@@ -128,5 +128,43 @@ test('하루 2회차로 바꾸면 두 배로 빨리 끝난다', () => {
   assert.strictEqual(p.info.b3.end, '2026-12-23');
 });
 
+test('도장: 그날 아침 계획을 다 하면 도장', () => {
+  const d = seed();
+  ['b1', 'b7'].forEach((b) => d.done.push(done(b, '', '2026-12-07')));
+  d.done.push(done('b2', 1, '2026-12-07'), done('b3', 1, '2026-12-07'));
+  const r = P.dayResult(d, '우빈', '2026-12-07');
+  assert.deepStrictEqual([r.planned, r.done, r.stamp], [4, 4, true]);
+});
+
+test('도장: 수학을 건너뛰면 지난 날이어도 도장 없음, 못 한 회차가 그날에 보임', () => {
+  const d = seed();
+  ['b1', 'b7'].forEach((b) => d.done.push(done(b, '', '2026-12-07')));
+  d.done.push(done('b2', 1, '2026-12-07')); // 5-1 수학 안 함
+  const r = P.dayResult(d, '우빈', '2026-12-07');
+  assert.strictEqual(r.stamp, false);
+  const missed = r.items.filter((x) => !x.done).map((x) => x.text);
+  assert.deepStrictEqual(missed, ['남은 진도 1/16']);
+  // 다음 공부하는 날에는 그 회차가 계획에 들어 있음
+  const r2 = P.dayResult(d, '우빈', '2026-12-09');
+  assert.ok(r2.items.some((x) => x.text === '남은 진도 1/16'));
+});
+
+test('도장: 쉬는 날·주말은 도장 없음, 계획보다 더 한 것은 extra', () => {
+  const d = seed();
+  assert.strictEqual(P.dayResult(d, '우빈', '2026-12-12').stamp, false);
+  d.done.push(done('b2', 1, '2026-12-08')); // 화요일에 독해 미리 함
+  const r = P.dayResult(d, '우빈', '2026-12-08');
+  assert.ok(r.items.find((x) => x.bookId === 'b2').extra);
+  assert.strictEqual(r.planned, 3);
+});
+
+test('이번 주 도장 수', () => {
+  const d = seed();
+  for (const day of ['2026-12-07', '2026-12-08']) {
+    for (const it of P.buildPlan(d, '우빈', day).itemsOn(day)) d.done.push(done(it.bookId, it.seq, day));
+  }
+  assert.strictEqual(P.weekStamps(d, '우빈', '2026-12-08', '2026-12-08'), 2);
+});
+
 if (failed) { console.log(`\n${failed}개 실패`); process.exit(1); }
 console.log('\n모두 통과');
