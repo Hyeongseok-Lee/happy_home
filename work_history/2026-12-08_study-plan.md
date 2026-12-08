@@ -53,7 +53,16 @@
   - 참고: curl로 확인할 때 `-X POST`를 쓰면 리디렉트 뒤에도 POST를 유지해서 411 오류가 난다. `--data`만 쓰면 된다.
 - `study/` 전체(참고 md·xlsx 포함), `README.md`, 이 기록을 main에 커밋·push.
 
+## 추가: 홈 화면 아이콘 (manifest)
+- 주소가 길어서 아이 기기에서는 "홈 화면에 추가"로 쓰기로 했다(단축 URL·도메인 대신).
+- `study/manifest.webmanifest`(아이: 이름 "공부", 시작 `./`, 파란 아이콘 "공부")와 `study/manifest-parent.webmanifest`(부모: "공부 관리", 시작 `./parent.html`, 검은 아이콘 "관리")를 따로 만들었다. 한 개로 하면 부모 화면에서 추가해도 아이 화면이 열려서.
+- `study/icons/`: `kid-*.png`, `parent-*.png` (32, 180, 192, 512). PowerShell System.Drawing으로 생성. iPhone은 SVG를 홈 화면 아이콘으로 안 써서 PNG로 했다.
+- 두 html의 `<head>`에 manifest, favicon, `apple-touch-icon`, `apple-mobile-web-app-*` 메타를 넣었다.
+- 참고: iPhone에서 홈 화면 앱으로 열면 Safari와 저장소가 따로라 가족 PIN을 한 번 더 입력해야 한다.
+- 확인: manifest JSON 파싱과 아이콘 경로 존재 확인, 아이콘 이미지 눈으로 확인.
+
 ## 남은 일 / 미결 사항
+- [ ] 아이 기기에서 홈 화면에 추가해 보기(아이콘·이름·전체 화면으로 열리는지).
 - [x] 배포(시트, Code.gs, 스크립트 속성, setup, 웹 앱, API_URL·SHEET_URL).
 - [ ] 부모 화면에서 "인수인계 계획으로 시작하기" 누르기.
 - [ ] 12/7, 12/8 실제로 한 것을 부모 화면 → 완료 기록에 적기.
