@@ -68,9 +68,29 @@
 <script src="plan.js"></script>
 <script src="common.js"></script>
 <script>
-let data = { kids: [], books: [], units: {}, done: [], rest: [] };
+// server: 시트에서 받은 그대로, data: 화면용 (저장 중인 누름을 먼저 반영한 것)
+let server = { kids: [], books: [], units: {}, done: [], rest: [] };
+let data = server;
+let loaded = DEMO; // 처음 불러오기 전에는 "불러오는 중"을 보여 준다
 const ui = { kid: new URLSearchParams(location.search).get('kid') || store.get('study-kid') || '', week: '' };
-let busy = false;
+
+/* ===== 완료 누름 줄 세우기 =====
+   누르면 화면은 바로 바뀌고, 저장은 누른 순서대로 하나씩 보낸다(마지막 누름이 이김).
+   저장하는 동안에도 다시 누르거나 다른 할 일을 누를 수 있다. */
+const pending = new Map(); // 할 일 key → { body, n }
+let sendChain = Promise.resolve(), pressNo = 0;
+const taskKey = (bookId, seq) => bookId + '|' + (seq === '' || seq == null ? '' : Number(seq));
+function applyDone(done, b) {
+  const same = (d) => d.kid === b.kid && d.bookId === b.bookId && (b.seq === '' ? d.seq === '' && d.date === b.date : d.seq === b.seq);
+  const rest = done.filter((d) => !same(d));
+  return b.done ? [...rest, { id: 'tmp', kid: b.kid, bookId: b.bookId, seq: b.seq, date: b.date, by: '아이' }] : rest;
+}
+function refresh() {
+  let done = server.done;
+  for (const p of pending.values()) done = applyDone(done, p.body);
+  data = pending.size ? { ...server, done } : server;
+  render();
+}
 
 // '이우빈' → '우빈' (아이 칸 값이 이름 끝에 있으면 그걸 부른다)
 function shortName(name, kid) { return kid && String(name).endsWith(kid) ? kid : name; }
@@ -87,13 +107,14 @@ function setBanner(text) {
 
 async function load() {
   try {
-    data = await api({ action: 'list' });
+    server = await api({ action: 'list' });
     setBanner();
   } catch (e) {
     if (e.code === 'PIN' || e.code === 'NEED_PIN') { store.del(PIN_KEY); return askPin(e.code === 'PIN' ? 'PIN이 맞지 않아요.' : ''); }
     setBanner('불러오지 못했어요: ' + e.message);
   }
-  render();
+  loaded = true;
+  refresh();
 }
 
 function render() {
@@ -102,6 +123,12 @@ function render() {
   const kid = currentKid();
   const ks = kids();
   $('kidPick').replaceChildren(...(ks.length > 1 ? ks.map((k) => el('button', { type: 'button', class: 'small-btn', 'aria-pressed': String(k.kid === kid), onclick: () => { ui.kid = k.kid; store.set('study-kid', k.kid); render(); } }, k.name || k.kid)) : []));
+  if (!loaded) {
+    $('hero').replaceChildren();
+    $('stampPill').hidden = true;
+    for (const id of ['todayBox', 'weekBox', 'roadmap', 'allDays']) $(id).replaceChildren(loadingBox());
+    return;
+  }
   const kidName = (ks.find((k) => k.kid === kid) || {}).name || kid;
   $('title').textContent = kid ? `${callName(shortName(kidName, kid))}, 안녕!` : '공부 계획표';
   if (!data.books.some((b) => b.kid === kid)) {
@@ -148,36 +175,37 @@ function renderToday(plan, t) {
 
 function taskCard(it, t) {
   const b = it.book;
+  const saving = pending.has(taskKey(it.bookId, it.seq));
   return el('div', { class: 'task' + (it.done ? ' is-done' : ''), style: `--c:${subjectColor(b.subject)}` },
     el('div', { class: 'ic' }, it.done ? ICONS.check() : ICONS.book()),
     el('div', { class: 'body' },
       el('div', { class: 'book' }, `${b.subject} · ${b.title}`),
       el('div', { class: 'what' }, it.text || b.title),
       el('div', { class: 'time' }, `약 ${fmtMin(it.min)}`)),
-    el('button', { class: 'done-btn', type: 'button', 'aria-pressed': String(it.done), onclick: () => toggle(it, t) },
-      it.done ? ['했어요!', el('small', {}, '잘못 눌렀으면 다시 누르기')] : '다 했어요'),
+    el('button', { class: 'done-btn' + (saving ? ' saving' : ''), type: 'button', 'aria-pressed': String(it.done), onclick: () => toggle(it, t) },
+      it.done ? '했어요!' : '다 했어요',
+      el('small', {}, saving ? '저장하는 중…' : it.done ? '잘못 눌렀으면 다시 누르기' : null)),
   );
 }
 
-async function toggle(it, t) {
-  if (busy) return;
-  busy = true;
+function toggle(it, t) {
+  const key = taskKey(it.bookId, it.seq);
   const body = { action: 'setDone', kid: currentKid(), bookId: it.bookId, seq: it.seq, date: t, done: !it.done };
-  // 먼저 화면을 바꾸고(빠르게 보이게), 저장이 안 되면 되돌린다
-  const before = data.done;
-  if (body.done) data.done = [...data.done, { id: 'tmp', kid: body.kid, bookId: it.bookId, seq: it.seq, date: t, by: '아이' }];
-  else data.done = data.done.filter((d) => !(d.kid === body.kid && d.bookId === it.bookId && (it.seq === '' ? d.seq === '' && d.date === t : d.seq === it.seq)));
-  render();
+  const n = ++pressNo;
+  pending.set(key, { body, n });
   setMsg($('todayMsg'), '');
-  try {
-    data = await api(body);
-  } catch (e) {
-    data.done = before;
-    setMsg($('todayMsg'), '저장하지 못했어요: ' + e.message + ' 다시 눌러 주세요.', 'bad');
-    if (e.code === 'PIN' || e.code === 'NEED_PIN') { store.del(PIN_KEY); askPin(); }
-  }
-  busy = false;
-  render();
+  refresh();
+  sendChain = sendChain.then(async () => {
+    try {
+      server = await api(body);
+    } catch (e) {
+      setMsg($('todayMsg'), `"${it.book.title}"을(를) 저장하지 못했어요: ${e.message} 다시 눌러 주세요.`, 'bad');
+      if (e.code === 'PIN' || e.code === 'NEED_PIN') { store.del(PIN_KEY); askPin(); }
+      if (pending.get(key) && pending.get(key).n === n) pending.delete(key); // 못 저장한 누름은 되돌림
+    }
+    if (pending.get(key) && pending.get(key).n === n) pending.delete(key);
+    refresh();
+  });
 }
 
 /* ===== 이번 주 ===== */

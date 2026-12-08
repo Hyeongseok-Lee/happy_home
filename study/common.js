@@ -111,8 +111,16 @@ async function api(body, opts = {}) {
   if (DEMO) return demoApi(body, opts);
   const auth = opts.admin ? { adminPin: session.get(ADMIN_KEY) } : { pin: store.get(PIN_KEY) };
   if (!auth.pin && !auth.adminPin) { const e = new Error('PIN이 필요해요.'); e.code = 'NEED_PIN'; throw e; }
-  const res = await fetch(CONFIG.API_URL, { method: 'POST', body: JSON.stringify({ ...body, ...auth }) });
-  const json = await res.json();
+  busyStart(body.action === 'list' ? '불러오는 중이에요…' : '저장하는 중이에요…');
+  let json;
+  try {
+    const res = await fetch(CONFIG.API_URL, { method: 'POST', body: JSON.stringify({ ...body, ...auth }) });
+    json = await res.json();
+  } catch (err) {
+    const e = new Error('인터넷 연결을 확인해 주세요.'); e.code = 'NETWORK'; throw e;
+  } finally {
+    busyEnd();
+  }
   if (!json.ok) {
     const e = new Error(ERRORS[json.error] || json.error || '저장하지 못했어요.');
     e.code = json.error;
@@ -217,3 +225,22 @@ function ring(n, total) {
     svg('circle', { cx: 42, cy: 42, r: 34, fill: 'none', stroke: '#ffc93c', 'stroke-width': 10, 'stroke-linecap': 'round', 'stroke-dasharray': `${(c * n / (total || 1)).toFixed(1)} ${c.toFixed(1)}`, transform: 'rotate(-90 42 42)' }),
     svg('text', { x: 42, y: 49, 'text-anchor': 'middle', 'font-family': 'Jua, sans-serif', 'font-size': 22, fill: '#fff' }, `${n}/${total}`));
 }
+
+/* ===== 불러오는 중 / 저장하는 중 표시 (위쪽 진행 막대 + 알림) ===== */
+const busyUI = { n: 0, label: '' };
+function busyStart(label) { busyUI.n++; busyUI.label = label; paintBusy(); }
+function busyEnd() { busyUI.n = Math.max(0, busyUI.n - 1); paintBusy(); }
+function paintBusy() {
+  let bar = document.getElementById('busyBar'), chip = document.getElementById('busyChip');
+  if (!bar) {
+    bar = el('div', { id: 'busyBar', class: 'busy-bar', 'aria-hidden': 'true' });
+    chip = el('div', { id: 'busyChip', class: 'busy-chip', role: 'status', 'aria-live': 'polite' });
+    document.body.append(bar, chip);
+  }
+  const on = busyUI.n > 0;
+  bar.classList.toggle('on', on);
+  chip.classList.toggle('on', on);
+  chip.replaceChildren(...(on ? [el('span', { class: 'spin', 'aria-hidden': 'true' }), busyUI.label] : []));
+}
+// 처음 불러오기 전에 빈 화면 대신 보여 줄 칸
+const loadingBox = (text) => el('div', { class: 'loading-box' }, el('span', { class: 'spin dark', 'aria-hidden': 'true' }), text || '구글 시트에서 불러오는 중이에요…');
