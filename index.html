@@ -128,6 +128,7 @@
   <section class="card">
     <h2>쓴 돈 기록</h2>
     <div class="filters" id="filters"></div>
+    <div class="msg" id="historyMsg"></div>
     <div id="history"></div>
   </section>
 
@@ -143,7 +144,7 @@
       <li>목록에 없는 물건은 사기 전에 엄마 아빠와 먼저 이야기해요.</li>
       <li>규칙을 어기면 쓴 돈만큼 한도에서 빼요.</li>
     </ol>
-    <p style="margin:12px 0 0"><button class="link" id="lockBtn" type="button">PIN 다시 입력</button></p>
+    <p style="margin:12px 0 0"><button class="link" id="lockBtn" type="button">가족 PIN 다시 입력</button></p>
   </section>
 </main>
 
@@ -167,7 +168,16 @@ const $ = (id) => document.getElementById(id);
 const won = (n) => (n < 0 ? '-' : '') + Math.abs(n).toLocaleString('ko-KR') + '원';
 const pad = (n) => String(n).padStart(2, '0');
 const fmtDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const todayStr = () => fmtDate(new Date());
+const KST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
+const todayStr = () => KST.format(new Date()); // 기기 설정과 상관없이 항상 한국 날짜
+// 시트에서 어떤 모양으로 와도 YYYY-MM-DD(한국 날짜)로 맞춤
+const normDate = (v) => {
+  const s = String(v || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(s.replace(/\s*\(.*\)\s*$/, '')); // "(한국 표준시)" 같은 꼬리 제거
+  return isNaN(d) ? '' : KST.format(d);
+};
+const showDate = (s) => { const [, m, d] = s.split('-'); return `${Number(m)}월 ${Number(d)}일`; };
 const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return fmtDate(new Date(y, m - 1, d + n)); };
 const daysBetween = (a, b) => { const p = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((p(b) - p(a)) / 86400000); };
 const nextYm = (ym) => { const [y, m] = ym.split('-').map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${pad(m + 1)}`; };
@@ -203,12 +213,14 @@ async function api(body) {
   const json = await res.json();
   if (!json.ok) {
     if (json.error === 'PIN') { store.del('allowance-pin'); askPin('PIN이 맞지 않아요.'); }
-    throw new Error(json.error === 'PIN' ? 'PIN이 맞지 않아요.' : json.error || '저장하지 못했어요.');
+    const msgs = { PIN: 'PIN이 맞지 않아요.', ADMIN_PIN: '부모 PIN이 맞지 않아요.', NOT_ALLOWED: '이 작업은 할 수 없어요.' };
+    throw new Error(msgs[json.error] || json.error || '저장하지 못했어요.');
   }
   return json;
 }
 
 function demoApi(body) {
+  if (body.action === 'delete' && !body.adminPin) return Promise.reject(new Error('부모 PIN이 필요해요.'));
   let d = { spend: [], wish: [] };
   try { d = JSON.parse(store.get(DEMO_KEY)) || d; } catch {}
   const list = d[body.sheet];
@@ -219,10 +231,17 @@ function demoApi(body) {
   return Promise.resolve({ ok: true, ...d });
 }
 
+function setData(r) {
+  data = {
+    spend: (r.spend || []).map((x) => ({ ...x, date: normDate(x.date) })).filter((x) => x.date),
+    wish: (r.wish || []).map((x) => ({ ...x, askedDate: normDate(x.askedDate) })).filter((x) => x.askedDate),
+  };
+}
+
 async function load() {
   try {
     const r = await api({ action: 'list' });
-    data = { spend: r.spend || [], wish: r.wish || [] };
+    setData(r);
     setBanner();
   } catch (e) {
     setBanner('데이터를 불러오지 못했어요: ' + e.message, true);
@@ -233,7 +252,7 @@ async function load() {
 async function mutate(body, msgEl, okText) {
   try {
     const r = await api(body);
-    data = { spend: r.spend || [], wish: r.wish || [] };
+    setData(r);
     if (msgEl) setMsg(msgEl, okText, 'ok');
     render();
     return true;
@@ -318,12 +337,11 @@ function renderWish() {
       const k = kidOf(w.kid);
       const canDate = addDays(w.askedDate, CONFIG.THINK_DAYS);
       const left = daysBetween(t, canDate);
-      const [, cm, cd] = canDate.split('-');
-      return el('tr', {},
+            return el('tr', {},
         el('td', {}, el('span', { class: 'chip ' + k.cls }, k.key)),
         el('td', {}, w.item, el('div', { style: 'color:var(--muted);font-size:13px' }, w.reason)),
         el('td', { class: 'num' }, won(Number(w.price))),
-        el('td', {}, el('span', { class: 'dday' + (left <= 0 ? ' ready' : '') }, left <= 0 ? '살 수 있어요' : `D-${left}`), el('div', { style: 'color:var(--muted);font-size:13px' }, `${Number(cm)}월 ${Number(cd)}일부터`)),
+        el('td', {}, el('span', { class: 'dday' + (left <= 0 ? ' ready' : '') }, left <= 0 ? '살 수 있어요' : `D-${left}`), el('div', { style: 'color:var(--muted);font-size:13px' }, `${showDate(canDate)}부터`)),
         el('td', {},
           left <= 0 ? el('button', { class: 'small-btn', type: 'button', onclick: () => buyWish(w) }, '샀어요') : null, ' ',
           el('button', { class: 'small-btn', type: 'button', onclick: () => { if (confirm(`"${w.item}" 안 사기로 할까요?`)) mutate({ action: 'update', sheet: 'wish', id: w.id, patch: { status: '안삼' } }, $('wishMsg'), '마음이 바뀌었어요. 한도는 그대로예요.'); } }, '안 살래요'),
@@ -360,15 +378,25 @@ function renderHistory() {
       const k = kidOf(r.kid);
       const sign = r.type === '환불' ? '+' : '−';
       return el('tr', {},
-        el('td', { style: 'white-space:nowrap' }, r.date.slice(5).replace('-', '/')),
+        el('td', { style: 'white-space:nowrap' }, showDate(r.date)),
         el('td', {}, el('span', { class: 'chip ' + k.cls }, k.key)),
         el('td', {}, r.item),
         el('td', {}, el('span', { class: 'tag' + (r.type === '환불' ? ' refund' : r.type === '벌칙' ? ' penalty' : '') }, r.type === '벌칙' ? '규칙 위반' : r.type)),
         el('td', { class: 'num' }, sign + won(Number(r.amount))),
-        el('td', {}, el('button', { class: 'link', type: 'button', onclick: () => { if (confirm(`${r.date} "${r.item}" 기록을 지울까요?`)) mutate({ action: 'delete', sheet: 'spend', id: r.id }); } }, '지우기')),
+        el('td', {}, el('button', { class: 'link', type: 'button', onclick: () => removeSpend(r) }, '지우기')),
       );
     })),
   ));
+}
+
+async function removeSpend(r) {
+  const adminPin = await pinDialog({
+    title: '부모 PIN 입력',
+    note: `${showDate(r.date)} "${r.item}" 기록을 지우려면 엄마 아빠 PIN이 필요해요.`,
+    cancel: true,
+  });
+  if (!adminPin) return;
+  mutate({ action: 'delete', sheet: 'spend', id: r.id, adminPin }, $('historyMsg'), '지웠어요.');
 }
 
 /* ===== 입력 ===== */
@@ -409,24 +437,35 @@ $('wishForm').addEventListener('submit', async (ev) => {
   if (row.price <= CONFIG.THINK_OVER) return setMsg(msg, `${won(CONFIG.THINK_OVER)} 이하는 바로 살 수 있어요. 여기 적지 않아도 돼요.`, 'warn');
   if (row.askedDate > todayStr()) return setMsg(msg, '오늘 이후 날짜는 적을 수 없어요.', 'bad');
   const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
-  const ok = await mutate({ action: 'add', sheet: 'wish', row }, msg, `${addDays(row.askedDate, CONFIG.THINK_DAYS).slice(5).replace('-', '월 ')}일부터 살 수 있어요.`);
+  const ok = await mutate({ action: 'add', sheet: 'wish', row }, msg, `${showDate(addDays(row.askedDate, CONFIG.THINK_DAYS))}부터 살 수 있어요.`);
   btn.disabled = false;
   if (ok) { f.item.value = ''; f.price.value = ''; f.reason.value = ''; f.askedDate.value = todayStr(); }
 });
 
 /* ===== PIN ===== */
-function askPin(note) {
+// 가족 PIN: 보기와 기록하기. 이 기기에 저장돼요.
+// 부모 PIN: 지우기. 저장하지 않고 매번 물어봐요.
+function pinDialog({ title, note, cancel }) {
+  return new Promise((resolve) => {
+    const input = el('input', { type: 'password', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' });
+    const close = (v) => { ov.remove(); resolve(v); };
+    const ov = el('div', { class: 'overlay' },
+      el('form', { class: 'dialog', onsubmit: (e) => { e.preventDefault(); if (input.value) close(input.value); } },
+        el('h2', {}, title),
+        el('div', { style: 'color:var(--muted);font-size:15px' }, note),
+        input,
+        el('button', { class: 'primary', type: 'submit' }, '확인'),
+        cancel ? el('button', { class: 'link', type: 'button', style: 'display:block;margin:8px auto 0', onclick: () => close(null) }, '취소') : null,
+      ));
+    document.body.append(ov);
+    input.focus();
+  });
+}
+async function askPin(note) {
   if (DEMO || document.querySelector('.overlay')) return;
-  const input = el('input', { type: 'password', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' });
-  const ov = el('div', { class: 'overlay' },
-    el('form', { class: 'dialog', onsubmit: (e) => { e.preventDefault(); if (!input.value) return; store.set('allowance-pin', input.value); ov.remove(); load(); } },
-      el('h2', {}, 'PIN 입력'),
-      el('div', { style: 'color:var(--muted);font-size:15px' }, note || '엄마 아빠가 알려준 PIN을 입력해 주세요. 이 기기에서는 한 번만 입력하면 돼요.'),
-      input,
-      el('button', { class: 'primary', type: 'submit' }, '확인'),
-    ));
-  document.body.append(ov);
-  input.focus();
+  const pin = await pinDialog({ title: '가족 PIN 입력', note: note || '엄마 아빠가 알려준 가족 PIN을 입력해 주세요. 이 기기에서는 한 번만 입력하면 돼요.' });
+  store.set('allowance-pin', pin);
+  load();
 }
 $('lockBtn').addEventListener('click', () => { store.del('allowance-pin'); askPin(); });
 if (DEMO) $('lockBtn').style.display = 'none';
