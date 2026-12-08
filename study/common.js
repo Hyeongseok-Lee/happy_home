@@ -66,7 +66,7 @@ function pinDialog({ title, note, cancel }) {
   return new Promise((resolve) => {
     const input = el('input', { type: 'password', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' });
     const close = (v) => { ov.remove(); resolve(v); };
-    const ov = el('div', { class: 'overlay' },
+    const ov = el('div', { class: 'overlay pin' },
       el('form', { class: 'dialog', onsubmit: (e) => { e.preventDefault(); if (input.value) close(input.value); } },
         el('h2', {}, title),
         el('div', { style: 'color:var(--muted);font-size:15px' }, note),

@@ -85,7 +85,7 @@ async function load() {
 function render() {
   $('today').textContent = '오늘 ' + showDateFull(todayStr());
   const ks = kids(), kid = currentKid();
-  $('kidPick').replaceChildren(...(ks.length > 1 ? ks.map((k) => el('button', { type: 'button', class: 'small-btn', 'aria-pressed': String(k.kid === kid), onclick: () => { ui.kid = k.kid; store.set('study-kid', k.kid); ui.editing = null; render(); } }, k.name || k.kid)) : []));
+  $('kidPick').replaceChildren(...(ks.length > 1 ? ks.map((k) => el('button', { type: 'button', class: 'small-btn', 'aria-pressed': String(k.kid === kid), onclick: () => { ui.kid = k.kid; store.set('study-kid', k.kid); closeBookModal(); render(); } }, k.name || k.kid)) : []));
   $('tabs').replaceChildren(...TABS.map(([k, name]) => el('button', { type: 'button', 'aria-pressed': String(ui.tab === k), onclick: () => { ui.tab = k; store.set('study-parent-tab', k); history.replaceState(null, '', location.search + '#' + k); render(); } }, name)));
   const view = { status: viewStatus, done: viewDone, books: viewBooks, rest: viewRest, time: viewTime }[ui.tab];
   $('view').replaceChildren(...view());
@@ -156,16 +156,17 @@ function viewStatus() {
     return el('tr', {},
       el('td', {}, el('span', { class: 'chip', style: color(b) }, b.subject), ' ', b.title, el('div', { class: 'hint' }, b.track)),
       el('td', { style: 'min-width:140px' }, `${x.doneCount} / ${x.total}`, el('div', { class: 'bar', style: color(b) }, el('div', { style: `width:${x.total ? (x.doneCount / x.total) * 100 : 0}%` }))),
-      el('td', {}, x.next ? `${x.next.text}${x.next.date ? ` (${showDate(x.next.date, true)})` : ''}` : x.finished ? '다 했어요' : '—'),
+      el('td', {}, x.next ? [x.next.text, x.next.date ? el('div', { class: 'hint' }, showDate(x.next.date, true)) : null] : x.finished ? '다 했어요' : '—'),
       el('td', { style: 'white-space:nowrap' }, x.finished ? `${showDateFull(x.end)} 끝남` : x.end ? showDateFull(x.end) : st === '진행' ? '정할 수 없음 (주간 계획 확인)' : '—'),
       el('td', {}, el('span', { class: 'status-tag ' + st }, st)));
   });
-  return [tiles, el('div', { class: 'cols' },
-    el('section', { class: 'card', style: 'flex:1 1 420px' }, el('h2', {}, '최근 7일'),
+  // 넓은 표는 한 줄 전체를 쓴다 (좌우로 나누면 글자가 여러 줄로 쪼개짐)
+  const bookCard = el('section', { class: 'card' }, el('h2', {}, '교재별 진도'),
+    el('div', { class: 'table-wrap' }, el('table', { class: 'book-table' }, el('thead', {}, el('tr', {}, el('th', {}, '교재'), el('th', {}, '진도'), el('th', {}, '다음 회차'), el('th', {}, '끝나는 날 예정'), el('th', {}, '상태'))), el('tbody', {}, rows))));
+  return [tiles, bookCard,
+    el('section', { class: 'card' }, el('h2', {}, '최근 7일'),
       recent.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, '날짜'), el('th', { class: 'num' }, '한 것'), el('th', { class: 'num' }, '시간'), el('th', {}, '도장'), el('th', {}, ''))), el('tbody', {}, recent))) : el('div', { class: 'empty' }, '최근 7일에 공부하는 날이 없었어요.'),
       el('p', { class: 'hint' }, '"못 함"은 그날 아침 계획에 있었는데 안 한 것이에요. 진도형 교재의 못 한 회차는 다음 공부하는 날로 자동으로 밀려요. 도장은 그날 계획을 그날 다 했을 때 찍혀요.')),
-    el('section', { class: 'card', style: 'flex:2 1 560px' }, el('h2', {}, '교재별 진도'),
-      el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, '교재'), el('th', {}, '진도'), el('th', {}, '다음 회차'), el('th', {}, '끝나는 날 예정'), el('th', {}, '상태'))), el('tbody', {}, rows))))),
   ];
 }
 
@@ -219,14 +220,13 @@ function viewBooks() {
         el('div', { class: 'ord' }, Plan.isDaily(b) ? '·' : b.order || '·'),
         el('div', {}, el('b', {}, b.title), ' ', el('span', { class: 'status-tag ' + st }, st),
           el('div', { class: 'meta' }, `${b.subject} · ${weekText(b)} · 회차당 ${fmtMin(Number(b.min) || 0)} · ${prog}`)),
-        el('button', { class: 'small-btn', type: 'button', onclick: () => { ui.editing = b.id; render(); } }, '고치기'));
+        el('button', { class: 'small-btn', type: 'button', onclick: () => openBookModal(b.id) }, '고치기'));
     })));
   return [
     el('section', { class: 'card' },
-      el('div', { class: 'card-head' }, el('h2', {}, '교재와 주간 계획'), el('button', { class: 'primary', type: 'button', onclick: () => { ui.editing = 'new'; render(); } }, '+ 새 교재')),
+      el('div', { class: 'card-head' }, el('h2', {}, '교재와 주간 계획'), el('button', { class: 'primary', type: 'button', onclick: () => openBookModal('new') }, '+ 새 교재')),
       el('p', { class: 'hint', style: 'margin-top:0' }, '같은 트랙의 교재는 번호 순서대로, 앞 교재가 끝난 다음 날부터 이어서 시작해요. 다른 트랙끼리는 같이 진행돼요.'),
       blocks.length ? blocks : el('div', { class: 'empty' }, '교재가 없어요.')),
-    ui.editing ? bookForm(ui.editing === 'new' ? null : data.books.find((b) => b.id === ui.editing)) : null,
   ].filter(Boolean);
 }
 
@@ -281,7 +281,7 @@ function bookForm(book) {
     preview,
     el('div', { style: 'display:flex;gap:10px;margin-top:14px;flex-wrap:wrap' },
       el('button', { class: 'primary', type: 'submit' }, isNew ? '교재 추가하기' : '저장하기'),
-      el('button', { class: 'small-btn', type: 'button', onclick: () => { ui.editing = null; render(); } }, '닫기')),
+      el('button', { class: 'small-btn', type: 'button', onclick: closeBookModal }, '닫기')),
     msg,
   );
   if (isNew) {
@@ -373,11 +373,39 @@ function bookForm(book) {
       ? await call({ action: 'addBook', book: row, units: units.map(({ chapter, text }) => ({ chapter, text, min: '' })) }, msg, '교재를 추가했어요.')
       : await call({ action: 'updateBook', id: b.id, patch: row }, msg, '저장했어요.');
     btn.disabled = false;
-    if (ok) { ui.editing = null; render(); setBanner(isNew ? `"${row.title}" 교재를 추가했어요.` : `"${row.title}"을(를) 저장했어요.`, 'ok'); }
+    if (ok) { closeBookModal(); setBanner(isNew ? `"${row.title}" 교재를 추가했어요.` : `"${row.title}"을(를) 저장했어요.`, 'ok'); }
   });
   queueMicrotask(update);
-  return el('section', { class: 'card', id: 'bookEditor' }, el('h2', {}, isNew ? '새 교재 추가' : `"${b.title}" 고치기`), f);
+  return el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'bookEditorTitle' },
+    el('div', { class: 'sheet-head' },
+      el('h2', { id: 'bookEditorTitle' }, isNew ? '새 교재 추가' : `"${b.title}" 고치기`),
+      el('button', { class: 'small-btn', type: 'button', 'aria-label': '닫기', onclick: closeBookModal }, '✕')),
+    f);
 }
+
+/* 교재 추가·고치기 창: 화면 맨 아래에 붙이지 않고 가운데 창으로 연다.
+   render()가 다시 그려도 적던 내용이 지워지지 않게, 창은 열 때 한 번만 만든다. */
+let bookModalBack = null;
+function openBookModal(id) {
+  closeBookModal();
+  const book = id === 'new' ? null : data.books.find((b) => b.id === id);
+  ui.editing = id;
+  bookModalBack = document.activeElement;
+  const ov = el('div', { class: 'overlay', id: 'bookModal' }, bookForm(book));
+  document.body.append(ov);
+  document.body.style.overflow = 'hidden';
+  const first = ov.querySelector('input:not([type=radio]):not([disabled])');
+  if (first) first.focus();
+}
+function closeBookModal() {
+  const ov = $('bookModal');
+  if (!ov) return;
+  ov.remove();
+  ui.editing = null;
+  document.body.style.overflow = '';
+  if (bookModalBack && document.contains(bookModalBack)) bookModalBack.focus();
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('bookModal') && !document.querySelector('.overlay.pin')) closeBookModal(); });
 
 /* ----- 쉬는 날 ----- */
 function viewRest() {
@@ -474,7 +502,7 @@ function viewTime() {
 
 /* ===== 부모 PIN ===== */
 async function askAdmin(note) {
-  if (DEMO || document.querySelector('.overlay')) return;
+  if (DEMO || document.querySelector('.overlay.pin')) return;
   const pin = await pinDialog({ title: '부모 PIN 입력', note: note || '부모 화면은 엄마 아빠 PIN이 필요해요. 이 탭을 닫으면 다시 물어봐요.' });
   session.set(ADMIN_KEY, pin);
   load();

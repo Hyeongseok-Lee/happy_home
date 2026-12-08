@@ -28,26 +28,24 @@
   <div id="banner"></div>
   <div id="kidPick" style="margin-bottom:12px"></div>
 
-  <div class="cols">
-    <div>
-      <div id="hero"></div>
-      <h2 style="margin-top:4px">오늘의 미션</h2>
-      <div id="todayBox"></div>
-      <div class="msg" id="todayMsg"></div>
-    </div>
-    <section class="card">
-      <div class="card-head">
-        <h2 id="weekTitle">이번 주</h2>
-        <div>
-          <button class="small-btn" type="button" id="prevWeek" aria-label="지난주">◀</button>
-          <button class="small-btn" type="button" id="thisWeek">이번 주</button>
-          <button class="small-btn" type="button" id="nextWeek" aria-label="다음 주">▶</button>
-        </div>
+  <!-- 오늘: 진행 카드 + 미션 카드(넓으면 옆으로 나란히). 이번 주는 그 아래 한 줄 전체 -->
+  <div id="hero"></div>
+  <h2>오늘의 미션</h2>
+  <div id="todayBox"></div>
+  <div class="msg" id="todayMsg"></div>
+
+  <section class="card">
+    <div class="card-head">
+      <h2 id="weekTitle">이번 주</h2>
+      <div>
+        <button class="small-btn" type="button" id="prevWeek" aria-label="지난주">◀</button>
+        <button class="small-btn" type="button" id="thisWeek">이번 주</button>
+        <button class="small-btn" type="button" id="nextWeek" aria-label="다음 주">▶</button>
       </div>
-      <div id="weekBox"></div>
-      <p class="hint" style="margin:10px 0 0">그날 할 일을 그날 다 하면 별 도장을 받아요.</p>
-    </section>
-  </div>
+    </div>
+    <div id="weekBox"></div>
+    <p class="hint" style="margin:10px 0 0">그날 할 일을 그날 다 하면 별 도장을 받아요.</p>
+  </section>
 
   <section class="card">
     <h2>전체 로드맵</h2>
@@ -352,7 +350,7 @@ function renderAllDays(plan, t) {
 
 /* ===== PIN ===== */
 async function askPin(note) {
-  if (DEMO || document.querySelector('.overlay')) return;
+  if (DEMO || document.querySelector('.overlay.pin')) return;
   const pin = await pinDialog({ title: '가족 PIN 입력', note: note || '엄마 아빠가 알려준 가족 PIN을 입력해 주세요. 이 기기에서는 한 번만 입력하면 돼요.' });
   store.set(PIN_KEY, pin);
   load();

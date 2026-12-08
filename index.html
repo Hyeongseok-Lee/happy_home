@@ -49,7 +49,14 @@
 
   /* 아이 카드 */
   .kids { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 18px; }
-  .kid { flex: 1 1 420px; min-width: 0; background: var(--soft); border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+  .kid { flex: 1 1 420px; min-width: 0; background: var(--soft); border-radius: 24px; padding: 20px; container-type: inline-size; }
+  .kid .in { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+  .kid .col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  /* 한 아이만 볼 때(카드가 넓을 때): 왼쪽 남은 한도·막대, 오른쪽 숫자·버튼 */
+  @container (min-width: 760px) {
+    .kid .in { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; align-items: start; }
+    .kid .bal { font-size: 56px; }
+  }
   .kid .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   .kid .name { font-family: var(--display); font-size: 26px; color: var(--deep); }
   .kid .cap { font-size: 14px; color: #55515c; }
@@ -90,9 +97,8 @@
   .wait .empty { color: var(--wait-ink); padding: 0; }
 
   section.card { background: var(--card); border-radius: var(--radius); padding: 18px 20px; }
-  .cols { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
-  .cols > .main { flex: 2 1 560px; min-width: 0; }
-  .cols > .side { flex: 1 1 300px; min-width: 0; }
+  .stack { display: flex; flex-direction: column; gap: 18px; }
+  @media (min-width: 760px) { .rules ol { columns: 2; column-gap: 40px; } .rules li { break-inside: avoid; } }
   form .row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
   form label { display: flex; flex-direction: column; font-size: 14px; color: var(--muted); flex: 1 1 140px; }
   input, select, button { font: inherit; }
@@ -185,14 +191,14 @@
     <div class="msg" id="wishListMsg"></div>
   </section>
 
-  <div class="cols">
-    <section class="card main">
+  <div class="stack">
+    <section class="card">
       <h2>쓴 돈 기록</h2>
       <div class="msg" id="historyMsg" style="margin-top:0"></div>
       <div id="history"></div>
     </section>
 
-    <section class="card rules side">
+    <section class="card rules">
       <h2>우리집 규칙</h2>
       <ol>
         <li>매달 1일에 한 사람당 쓸 수 있는 한도가 3만 원씩 생겨요.</li>
@@ -517,21 +523,21 @@ function renderKids() {
     const nextVal = c.nextAdd === 0 ? '0원' : '+' + won(c.nextAdd);
     const nextNote = c.nextAdd === 0 ? '18만 원이 꽉 찼어요' : c.nextAdd < CONFIG.MONTHLY ? '18만 원까지만 생겨요' : '';
     const stat = (label, value, note) => el('div', { class: 'stat' }, el('div', { class: 'k' }, label), el('div', { class: 'v' }, value), note ? el('div', { class: 'n' }, note) : null);
-    return el('div', { class: 'kid ' + k.cls },
+    return el('div', { class: 'kid ' + k.cls }, el('div', { class: 'in' }, el('div', { class: 'col' },
       el('div', { class: 'top' }, el('span', { class: 'name' }, k.name), el('span', { class: 'cap' }, `최대 한도 ${won(CONFIG.CAP)}`)),
       el('div', { class: 'bal-label' }, '지금 남은 한도'),
       el('div', { class: 'bal' + (c.bal < 0 ? ' neg' : '') }, won(c.bal)),
       el('div', { class: 'jar', role: 'img', 'aria-label': `최대 ${won(CONFIG.CAP)} 중 ${won(bal)}` },
         Array.from({ length: segN }, (_, i) => el('div', {}, el('div', { style: `width:${(Math.max(0, Math.min(1, (bal - i * CONFIG.MONTHLY) / CONFIG.MONTHLY)) * 100).toFixed(0)}%` })))),
-      el('div', { class: 'jar-note' }, el('span', {}, '한 칸 = 3만 원'), el('span', {}, `${segN}칸(18만 원)까지 모여요`)),
-      el('div', { class: 'stats' },
+      el('div', { class: 'jar-note' }, el('span', {}, '한 칸 = 3만 원'), el('span', {}, `${segN}칸(18만 원)까지 모여요`))),
+      el('div', { class: 'col' }, el('div', { class: 'stats' },
         stat('이번 달 쓴 돈', won(c.usedThisMonth)),
         stat('지난달에서 넘어온 한도', won(c.carried)),
         stat('이번 달에 생긴 한도', '+' + won(c.monthAdd), c.monthAdd < CONFIG.MONTHLY ? '18만 원까지만 생겼어요' : ''),
         stat(`${nextYm(todayStr().slice(0, 7)).split('-').map(Number)[1]}월 1일에 생겨요`, nextVal, nextNote)),
       el('div', { class: 'actions' },
         el('button', { class: 'btn dark', type: 'button', onclick: () => openSpend(k.key) }, '쓴 돈 적기'),
-        el('button', { class: 'btn', type: 'button', onclick: () => openWish(k.key) }, '갖고 싶은 물건')),
+        el('button', { class: 'btn', type: 'button', onclick: () => openWish(k.key) }, '갖고 싶은 물건')))),
     );
   }));
 }
