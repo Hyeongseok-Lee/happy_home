@@ -3,73 +3,118 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f6f4ef">
+<meta name="theme-color" content="#fff7eb">
 <title>우빈이·윤서 용돈 한도</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
   :root {
-    --bg: #f6f4ef; --card: #ffffff; --ink: #1f2328; --muted: #6b7078; --line: #e4e1d9;
-    --wb: #2f6fd6; --wb-soft: #e8f0fc; --ys: #d65a3f; --ys-soft: #fcebe6;
-    --ok: #1f8a5b; --warn: #b7791f; --bad: #c0392b;
-    --radius: 16px;
+    --bg: #fff7eb; --card: #ffffff; --ink: #2b2a33; --muted: #6e6a75; --line: #f0e9dc; --field: #e3dccf;
+    --wb: #2f6fd6; --wb-deep: #1f4f9f; --wb-soft: #e3edfb;
+    --ys: #e8603f; --ys-deep: #a8391f; --ys-soft: #fde6de;
+    --ok: #24865a; --ok-ink: #1d6b48; --warn: #8a5a00; --bad: #b3261e;
+    --wait: #fff1c7; --wait-ink: #6b4500; --wait-dot: #e0a100; --wait-off: #f3e6c4;
+    --radius: 22px;
+    --display: "Jua", "Noto Sans KR", sans-serif;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0; background: var(--bg); color: var(--ink);
-    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
-    font-size: 17px; line-height: 1.5;
+    font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    font-size: 16px; line-height: 1.5;
   }
-  main { max-width: 1100px; margin: 0 auto; padding: 20px 20px 60px; }
-  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-  h1 { font-size: 26px; margin: 0; }
-  h2 { font-size: 20px; margin: 0 0 12px; }
-  .today { color: var(--muted); }
-  .banner { background: #fff7e0; border: 1px solid #f0d98a; border-radius: 12px; padding: 10px 14px; margin-bottom: 16px; font-size: 15px; }
-  .banner.err { background: #fdecea; border-color: #f2b8b2; }
-  .kids { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
-  .kid { background: var(--card); border-radius: var(--radius); padding: 20px; border-top: 6px solid var(--c); container-type: inline-size; }
-  .kid .name { font-size: 20px; font-weight: 700; color: var(--c); }
-  .kid .stats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 8px; }
-  @container (max-width: 400px) { .kid .stats { grid-template-columns: minmax(0, 1fr); gap: 10px; } }
-  .kid .label { color: var(--muted); font-size: 15px; }
-  .kid .big { font-size: clamp(24px, 10cqi, 40px); font-weight: 800; letter-spacing: -1px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .kid .big.used { color: var(--muted); }
-  .kid .sub { color: var(--muted); font-size: 14px; margin-top: 4px; font-variant-numeric: tabular-nums; }
-  .kid .sub + .sub { margin-top: 0; }
-  .kid .big.neg { color: var(--bad); }
-  .bar { height: 10px; background: #efede7; border-radius: 5px; overflow: hidden; margin-top: 6px; }
-  .bar > div { height: 100%; background: var(--c); border-radius: 5px; }
-  .kid dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 16px 0 0; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 15px; }
-  .kid dt { color: var(--muted); }
-  .kid dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-  section.card { background: var(--card); border-radius: var(--radius); padding: 20px; margin-bottom: 20px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 48px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+  h1 { font-family: var(--display); font-weight: 400; font-size: 32px; line-height: 1.2; margin: 0; }
+  h2 { font-family: var(--display); font-weight: 400; font-size: 22px; margin: 0 0 12px; }
+  .today { color: var(--muted); font-size: 15px; margin: 2px 0 0; }
+  .banner { background: var(--wait); border-radius: 14px; padding: 10px 14px; margin-bottom: 16px; font-size: 15px; color: #5a4a2a; }
+  .banner.err { background: #fdecea; color: var(--bad); }
+  .c-wb { --c: var(--wb); --deep: var(--wb-deep); --soft: var(--wb-soft); }
+  .c-ys { --c: var(--ys); --deep: var(--ys-deep); --soft: var(--ys-soft); }
+
+  /* 탭 */
+  .tabs { display: flex; gap: 6px; background: #fff; border-radius: 18px; padding: 6px; }
+  .tabs button { border: 0; background: transparent; border-radius: 13px; min-height: 46px; padding: 0 18px; font: inherit; font-weight: 700; font-size: 16px; color: #55515c; cursor: pointer; }
+  .tabs button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .tabs button.c-wb[aria-pressed="true"] { background: var(--wb); }
+  .tabs button.c-ys[aria-pressed="true"] { background: var(--ys); }
+
+  /* 아이 카드 */
+  .kids { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 18px; }
+  .kid { flex: 1 1 420px; min-width: 0; background: var(--soft); border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+  .kid .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .kid .name { font-family: var(--display); font-size: 26px; color: var(--deep); }
+  .kid .cap { font-size: 14px; color: #55515c; }
+  .kid .bal-label { font-size: 15px; font-weight: 700; color: var(--deep); }
+  .kid .bal { font-family: var(--display); font-size: clamp(36px, 7vw, 48px); line-height: 1.1; color: var(--deep); font-variant-numeric: tabular-nums; }
+  .kid .bal.neg { color: var(--bad); }
+  .jar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+  .jar > div { height: 30px; border-radius: 9px; background: #fff; overflow: hidden; }
+  .jar > div > div { height: 100%; background: var(--c); }
+  .jar-note { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: #55515c; flex-wrap: wrap; }
+  .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .stat { background: #fff; border-radius: 14px; padding: 10px 12px; min-width: 0; }
+  .stat .k { font-size: 13px; color: var(--muted); }
+  .stat .v { font-family: var(--display); font-size: 21px; font-variant-numeric: tabular-nums; }
+  .stat .n { font-size: 12px; color: var(--muted); }
+  .kid .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .btn { min-height: 50px; border-radius: 14px; font: inherit; font-weight: 700; cursor: pointer; padding: 6px 12px; border: 2px solid var(--ink); background: #fff; color: var(--ink); }
+  .btn.dark { background: var(--ink); color: #fff; }
+  @media (max-width: 330px) { .stats { grid-template-columns: minmax(0, 1fr); } }
+
+  /* 14일 생각하는 중 */
+  .wait { background: var(--wait); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 18px; }
+  .wait .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .wait h2 { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--wait-ink); }
+  .wait .rule { font-size: 14px; color: var(--wait-ink); }
+  .wishes { display: flex; flex-wrap: wrap; gap: 12px; }
+  .wish { flex: 1 1 340px; max-width: 560px; min-width: 0; background: #fff; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .wish .line { display: flex; align-items: center; gap: 8px; }
+  .wish .item { flex: 1; min-width: 0; font-weight: 700; font-size: 17px; overflow-wrap: anywhere; }
+  .wish .price { font-weight: 700; font-size: 17px; white-space: nowrap; }
+  .wish .why { font-size: 13px; color: var(--muted); }
+  .dots { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 3px; }
+  .dots > div { height: 12px; border-radius: 4px; background: var(--wait-off); }
+  .dots > div.on { background: var(--wait-dot); }
+  .wish .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+  .dday { background: #ffd877; color: var(--wait-ink); border-radius: 8px; padding: 2px 8px; font-weight: 700; margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .dday.ready { background: #e6f5ec; color: var(--ok-ink); }
+  .wait .empty { color: var(--wait-ink); padding: 0; }
+
+  section.card { background: var(--card); border-radius: var(--radius); padding: 18px 20px; }
+  .cols { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+  .cols > .main { flex: 2 1 560px; min-width: 0; }
+  .cols > .side { flex: 1 1 300px; min-width: 0; }
   form .row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
   form label { display: flex; flex-direction: column; font-size: 14px; color: var(--muted); flex: 1 1 140px; }
   input, select, button { font: inherit; }
-  input, select { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: var(--ink); background: #fff; min-height: 46px; }
+  input, select { border: 1px solid var(--field); border-radius: 10px; padding: 10px 12px; color: var(--ink); background: #fff; min-height: 46px; }
   .seg { display: flex; gap: 8px; flex: 1 1 100%; }
-  .seg button { flex: 1; border: 2px solid var(--line); background: #fff; border-radius: 12px; padding: 10px; font-weight: 700; color: var(--muted); min-height: 50px; cursor: pointer; }
-  .seg button[aria-pressed="true"] { border-color: var(--c); background: var(--soft); color: var(--c); }
-  .primary { width: 100%; border: 0; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 700; padding: 14px; min-height: 52px; cursor: pointer; }
+  .seg button { flex: 1; border: 2px solid var(--field); background: #fff; border-radius: 12px; padding: 10px; font-weight: 700; color: var(--muted); min-height: 50px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { border-color: var(--c); background: var(--soft); color: var(--deep); }
+  .primary { width: 100%; border: 0; border-radius: 14px; background: var(--ink); color: #fff; font-weight: 700; padding: 14px; min-height: 52px; cursor: pointer; }
   .primary:disabled { opacity: .5; cursor: default; }
   .msg { min-height: 24px; font-size: 15px; margin-top: 8px; }
-  .msg.bad { color: var(--bad); } .msg.ok { color: var(--ok); } .msg.warn { color: var(--warn); }
+  .msg.bad { color: var(--bad); } .msg.ok { color: var(--ok-ink); } .msg.warn { color: var(--warn); }
   table { width: 100%; border-collapse: collapse; font-size: 15px; }
   th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  th { color: var(--muted); font-weight: 600; font-size: 14px; }
+  th { color: var(--muted); font-weight: 700; font-size: 13px; white-space: nowrap; }
   td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .chip { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--soft); color: var(--c); white-space: nowrap; }
-  .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 13px; background: #f0eee8; color: var(--muted); white-space: nowrap; }
-  .tag.refund { background: #e3f4ec; color: var(--ok); } .tag.penalty { background: #fdecea; color: var(--bad); }
+  .chip { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--c); color: #fff; white-space: nowrap; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 13px; background: #f2eee6; color: var(--muted); white-space: nowrap; }
+  .tag.refund { background: #e6f5ec; color: var(--ok-ink); } .tag.penalty { background: #fdecea; color: var(--bad); }
   .link { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; padding: 4px; font-size: 14px; }
-  .small-btn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 14px; }
+  .small-btn { border: 1px solid var(--field); background: #fff; border-radius: 10px; padding: 6px 12px; cursor: pointer; font-size: 14px; min-height: 40px; }
+  .small-btn.go { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 700; }
   .table-wrap { overflow-x: auto; }
-  .history .month-row td { border-top: 3px solid var(--ink); border-bottom: 1px solid var(--line); padding: 14px 8px 8px; }
+  .history .month-row td { border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line); padding: 14px 8px 8px; }
   .history tbody .month-row:first-child td { border-top: 0; }
-  .history .month-name { font-size: 18px; font-weight: 800; margin-bottom: 4px; }
+  .history .month-name { font-family: var(--display); font-size: 20px; margin-bottom: 4px; }
   .history .month-sum { display: flex; gap: 8px; align-items: baseline; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; margin-top: 4px; }
   .history .month-used { color: var(--muted); }
-  .history .month-end { color: var(--ink); font-weight: 600; white-space: nowrap; }
+  .history .month-end { color: var(--ink); font-weight: 700; white-space: nowrap; }
   /* 좁은 화면: 기록 한 건을 두 줄로 (누구·물건·금액 / 날짜·종류·지우기) */
   @media (max-width: 560px) {
     .history, .history tbody, .history .month-row, .history .month-row td { display: block; }
@@ -84,97 +129,110 @@
     .history tr:not(.month-row) td:nth-child(6) { grid-area: del; text-align: right; }
     .history .month-row td { padding: 14px 0 8px; }
     .history .month-sep { display: none; }
-    .history .month-used, .history .month-end { display: block; }
+    .history .month-used, .history .month-end { display: block; white-space: normal; }
   }
-  .dday { font-weight: 800; font-variant-numeric: tabular-nums; }
-  .dday.ready { color: var(--ok); }
-  .filters { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
-  .filters button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 14px; cursor: pointer; font-size: 14px; }
-  .filters button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
-  .rules ol { margin: 0; padding-left: 22px; } .rules li { margin-bottom: 6px; }
+  .rules ol { margin: 0; padding-left: 22px; font-size: 15px; } .rules li { margin-bottom: 6px; }
   .empty { color: var(--muted); padding: 12px 0; }
-  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .overlay { position: fixed; inset: 0; background: rgba(43,42,51,.4); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+  .overlay[hidden] { display: none; }
   .dialog { background: #fff; border-radius: var(--radius); padding: 24px; width: 100%; max-width: 360px; }
   .dialog input { width: 100%; font-size: 24px; text-align: center; letter-spacing: 8px; margin: 12px 0; }
-  .c-wb { --c: var(--wb); --soft: var(--wb-soft); } .c-ys { --c: var(--ys); --soft: var(--ys-soft); }
-  @media (max-width: 760px) { .kids, .grid2 { grid-template-columns: 1fr; } .kid .big { font-size: 38px; } }
+  .sheet { background: #fff; border-radius: var(--radius); padding: 22px; width: 100%; max-width: 560px; max-height: calc(100vh - 40px); overflow-y: auto; }
+  .sheet .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .sheet .sheet-head h2 { margin: 0; }
+  .foot-links { text-align: center; margin: 18px 0 0; }
+  .wait .msg:empty, #historyMsg:empty { min-height: 0; margin: 0; }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <h1>우빈이·윤서 용돈 한도</h1>
-    <div class="today" id="today"></div>
+    <div>
+      <h1>우리집 용돈 한도</h1>
+      <p class="today" id="today"></p>
+    </div>
+    <div class="tabs" id="tabs" role="group" aria-label="누구 것을 볼까요"></div>
   </header>
   <div id="banner"></div>
 
   <div class="kids" id="kids"></div>
 
-  <div class="grid2">
-    <section class="card">
-      <h2>쓴 돈 적기</h2>
-      <form id="spendForm" autocomplete="off">
-        <div class="row"><div class="seg" id="spendKid"></div></div>
-        <div class="row">
-          <label>날짜<input type="date" name="date" required></label>
-          <label>종류
-            <select name="type">
-              <option value="사용">사용</option>
-              <option value="환불">환불 (돌려받음)</option>
-              <option value="벌칙">규칙 위반 (한도 차감)</option>
-            </select>
-          </label>
-        </div>
-        <div class="row">
-          <label style="flex:2 1 200px">물건<input name="item" maxlength="60" required placeholder="예: 포켓몬 카드"></label>
-          <label>금액 (원)<input name="amount" type="number" inputmode="numeric" min="1" step="1" required placeholder="배송비 포함"></label>
-        </div>
-        <button class="primary" type="submit">저장하기</button>
-        <div class="msg" id="spendMsg"></div>
-      </form>
+  <section class="wait" aria-labelledby="waitTitle">
+    <div class="head">
+      <h2 id="waitTitle"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>14일 생각하는 중</h2>
+      <span class="rule">10만 원이 넘는 물건은 말한 날부터 14일 생각한 뒤에 살 수 있어요</span>
+    </div>
+    <div id="wishList"></div>
+    <div class="msg" id="wishListMsg"></div>
+  </section>
+
+  <div class="cols">
+    <section class="card main">
+      <h2>쓴 돈 기록</h2>
+      <div class="msg" id="historyMsg" style="margin-top:0"></div>
+      <div id="history"></div>
     </section>
 
-    <section class="card">
-      <h2>10만 원 넘는 물건 (14일 생각하기)</h2>
-      <form id="wishForm" autocomplete="off">
-        <div class="row"><div class="seg" id="wishKid"></div></div>
-        <div class="row">
-          <label style="flex:2 1 200px">물건<input name="item" maxlength="60" required></label>
-          <label>가격 (원)<input name="price" type="number" inputmode="numeric" min="100001" step="1" required placeholder="배송비 포함"></label>
-        </div>
-        <div class="row">
-          <label style="flex:2 1 200px">사고 싶은 이유<input name="reason" maxlength="100" required></label>
-          <label>말한 날<input type="date" name="askedDate" required></label>
-        </div>
-        <button class="primary" type="submit">숙려 시작</button>
-        <div class="msg" id="wishMsg"></div>
-      </form>
-      <div id="wishList" style="margin-top:12px"></div>
+    <section class="card rules side">
+      <h2>우리집 규칙</h2>
+      <ol>
+        <li>매달 1일에 한 사람당 쓸 수 있는 한도가 3만 원씩 생겨요.</li>
+        <li>다 쓰지 않은 한도는 다음 달로 넘어가요. 한도는 최대 18만 원까지만 쌓여요.</li>
+        <li>남은 한도보다 비싼 건 살 수 없어요. 다음 달 한도를 미리 당겨 쓸 수 없어요.</li>
+        <li>배송비, 게임·앱 안 결제, 구독료도 모두 한도에서 빠져요.</li>
+        <li>반품·취소로 돈을 돌려받으면 한도도 돌아와요. (18만 원까지)</li>
+        <li>10만 원이 넘는 물건은 말한 날부터 14일 동안 생각한 뒤에 살 수 있어요.</li>
+        <li>목록에 없는 물건은 사기 전에 엄마 아빠와 먼저 이야기해요.</li>
+        <li>규칙을 어기면 쓴 돈만큼 한도에서 빼요.</li>
+      </ol>
     </section>
   </div>
-
-  <section class="card">
-    <h2>쓴 돈 기록</h2>
-    <div class="filters" id="filters"></div>
-    <div class="msg" id="historyMsg"></div>
-    <div id="history"></div>
-  </section>
-
-  <section class="card rules">
-    <h2>규칙 요약</h2>
-    <ol>
-      <li>매달 1일에 한 사람당 쓸 수 있는 한도가 3만 원씩 생겨요.</li>
-      <li>다 쓰지 않은 한도는 다음 달로 넘어가요. 한도는 최대 18만 원까지만 쌓여요.</li>
-      <li>남은 한도보다 비싼 건 살 수 없어요. 다음 달 한도를 미리 당겨 쓸 수 없어요.</li>
-      <li>배송비, 게임·앱 안 결제, 구독료도 모두 한도에서 빠져요.</li>
-      <li>반품·취소로 돈을 돌려받으면 한도도 돌아와요. (18만 원까지)</li>
-      <li>10만 원이 넘는 물건은 말한 날부터 14일 동안 생각한 뒤에 살 수 있어요.</li>
-      <li>목록에 없는 물건은 사기 전에 엄마 아빠와 먼저 이야기해요.</li>
-      <li>규칙을 어기면 쓴 돈만큼 한도에서 빼요.</li>
-    </ol>
-    <p style="margin:12px 0 0"><button class="link" id="lockBtn" type="button">가족 PIN 다시 입력</button></p>
-  </section>
+  <p class="foot-links"><button class="link" id="lockBtn" type="button">가족 PIN 다시 입력</button></p>
 </main>
+
+<div class="overlay" id="spendSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="spendTitle">
+    <div class="sheet-head"><h2 id="spendTitle">쓴 돈 적기</h2><button class="small-btn" type="button" data-close>닫기</button></div>
+    <form id="spendForm" autocomplete="off">
+      <div class="row"><div class="seg" id="spendKid"></div></div>
+      <div class="row">
+        <label>날짜<input type="date" name="date" required></label>
+        <label>종류
+          <select name="type">
+            <option value="사용">사용</option>
+            <option value="환불">환불 (돌려받음)</option>
+            <option value="벌칙">규칙 위반 (한도 차감)</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label style="flex:2 1 200px">물건<input name="item" maxlength="60" required placeholder="예: 포켓몬 카드"></label>
+        <label>금액 (원)<input name="amount" type="number" inputmode="numeric" min="1" step="1" required placeholder="배송비 포함"></label>
+      </div>
+      <button class="primary" type="submit">저장하기</button>
+      <div class="msg" id="spendMsg"></div>
+    </form>
+  </div>
+</div>
+
+<div class="overlay" id="wishSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="wishTitle">
+    <div class="sheet-head"><h2 id="wishTitle">10만 원 넘는 물건 (14일 생각하기)</h2><button class="small-btn" type="button" data-close>닫기</button></div>
+    <form id="wishForm" autocomplete="off">
+      <div class="row"><div class="seg" id="wishKid"></div></div>
+      <div class="row">
+        <label style="flex:2 1 200px">물건<input name="item" maxlength="60" required></label>
+        <label>가격 (원)<input name="price" type="number" inputmode="numeric" min="100001" step="1" required placeholder="배송비 포함"></label>
+      </div>
+      <div class="row">
+        <label style="flex:2 1 200px">사고 싶은 이유<input name="reason" maxlength="100" required></label>
+        <label>말한 날<input type="date" name="askedDate" required></label>
+      </div>
+      <button class="primary" type="submit">14일 생각 시작하기</button>
+      <div class="msg" id="wishMsg"></div>
+    </form>
+  </div>
+</div>
 
 <script>
 /* ===== 설정 ===== */
@@ -373,7 +431,11 @@ function compute(kidKey, today = todayStr()) {
 }
 
 /* ===== 화면 ===== */
-const ui = { spendKid: CONFIG.KIDS[0].key, wishKid: CONFIG.KIDS[0].key, filter: '전체' };
+// 탭(전체/우빈/윤서)은 이 기기에 기억해요. 아이 태블릿은 자기 것부터 열려요.
+const TAB_KEY = 'allowance-tab';
+const ui = { spendKid: CONFIG.KIDS[0].key, wishKid: CONFIG.KIDS[0].key, tab: '전체' };
+{ const saved = store.get(TAB_KEY); if (saved && (saved === '전체' || CONFIG.KIDS.some((k) => k.key === saved))) ui.tab = saved; }
+const shownKids = () => (ui.tab === '전체' ? CONFIG.KIDS : [kidOf(ui.tab)]);
 
 function setBanner(text, isErr) {
   const b = $('banner'); b.replaceChildren();
@@ -385,38 +447,68 @@ function setMsg(n, text, kind) { n.textContent = text || ''; n.className = 'msg'
 
 function render() {
   const t = todayStr();
-  const [y, m, d] = t.split('-');
-  $('today').textContent = `오늘 ${Number(y)}년 ${Number(m)}월 ${Number(d)}일`;
-  renderKids(); renderSeg('spendKid'); renderSeg('wishKid'); renderWish(); renderFilters(); renderHistory();
+  const [y, m, d] = t.split('-').map(Number);
+  const dayName = '일월화수목금토'[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  $('today').textContent = `${m}월 ${d}일 ${dayName}요일 · 매달 1일에 ${CONFIG.MONTHLY / 10000}만 원씩 생겨요`;
+  renderTabs(); renderKids(); renderSeg('spendKid'); renderSeg('wishKid'); renderWish(); renderHistory();
+}
+
+function renderTabs() {
+  const opts = ['전체', ...CONFIG.KIDS.map((k) => k.key)];
+  $('tabs').replaceChildren(...opts.map((o) => el('button', {
+    type: 'button', class: o === '전체' ? '' : kidOf(o).cls, 'aria-pressed': String(ui.tab === o),
+    onclick: () => { ui.tab = o; store.set(TAB_KEY, o); render(); },
+  }, o)));
 }
 
 function renderKids() {
-  $('kids').replaceChildren(...CONFIG.KIDS.map((k) => {
+  const segN = Math.round(CONFIG.CAP / CONFIG.MONTHLY);
+  $('kids').replaceChildren(...shownKids().map((k) => {
     const c = compute(k.key);
-    const pct = Math.max(0, Math.min(100, (c.bal / CONFIG.CAP) * 100));
-    const nextText = c.nextAdd === 0 ? '0원 (18만 원이 꽉 찼어요)' : '+' + won(c.nextAdd) + (c.nextAdd < CONFIG.MONTHLY ? ' (18만 원까지만)' : '');
+    const bal = Math.max(0, c.bal);
+    const nextVal = c.nextAdd === 0 ? '0원' : '+' + won(c.nextAdd);
+    const nextNote = c.nextAdd === 0 ? '18만 원이 꽉 찼어요' : c.nextAdd < CONFIG.MONTHLY ? '18만 원까지만 생겨요' : '';
+    const stat = (label, value, note) => el('div', { class: 'stat' }, el('div', { class: 'k' }, label), el('div', { class: 'v' }, value), note ? el('div', { class: 'n' }, note) : null);
     return el('div', { class: 'kid ' + k.cls },
-      el('div', { class: 'name' }, k.name),
+      el('div', { class: 'top' }, el('span', { class: 'name' }, k.name), el('span', { class: 'cap' }, `최대 한도 ${won(CONFIG.CAP)}`)),
+      el('div', { class: 'bal-label' }, '지금 남은 한도'),
+      el('div', { class: 'bal' + (c.bal < 0 ? ' neg' : '') }, won(c.bal)),
+      el('div', { class: 'jar', role: 'img', 'aria-label': `최대 ${won(CONFIG.CAP)} 중 ${won(bal)}` },
+        Array.from({ length: segN }, (_, i) => el('div', {}, el('div', { style: `width:${(Math.max(0, Math.min(1, (bal - i * CONFIG.MONTHLY) / CONFIG.MONTHLY)) * 100).toFixed(0)}%` })))),
+      el('div', { class: 'jar-note' }, el('span', {}, '한 칸 = 3만 원'), el('span', {}, `${segN}칸(18만 원)까지 모여요`)),
       el('div', { class: 'stats' },
-        el('div', {},
-          el('div', { class: 'label' }, '이번 달 쓴 돈'),
-          el('div', { class: 'big used' }, won(c.usedThisMonth)),
-        ),
-        el('div', {},
-          el('div', { class: 'label' }, '남은 한도'),
-          el('div', { class: 'big' + (c.bal < 0 ? ' neg' : '') }, won(c.bal)),
-          el('div', { class: 'bar', title: `최대 ${won(CONFIG.CAP)} 중 ${won(Math.max(0, c.bal))}` }, el('div', { style: `width:${pct}%` })),
-          el('div', { class: 'sub' }, `지난달에서 넘어온 한도 ${won(c.carried)}`),
-          el('div', { class: 'sub' }, `이번 달에 생긴 한도 +${won(c.monthAdd)} `, c.monthAdd < CONFIG.MONTHLY ? el('span', { style: 'white-space:nowrap' }, '(18만 원까지만)') : null),
-        ),
-      ),
-      el('dl', {},
-        el('dt', {}, '다음 달 1일에'), el('dd', {}, nextText),
-        el('dt', {}, '최대 한도'), el('dd', {}, won(CONFIG.CAP)),
-      ),
+        stat('이번 달 쓴 돈', won(c.usedThisMonth)),
+        stat('지난달에서 넘어온 한도', won(c.carried)),
+        stat('이번 달에 생긴 한도', '+' + won(c.monthAdd), c.monthAdd < CONFIG.MONTHLY ? '18만 원까지만 생겼어요' : ''),
+        stat(`${nextYm(todayStr().slice(0, 7)).split('-').map(Number)[1]}월 1일에 생겨요`, nextVal, nextNote)),
+      el('div', { class: 'actions' },
+        el('button', { class: 'btn dark', type: 'button', onclick: () => openSpend(k.key) }, '쓴 돈 적기'),
+        el('button', { class: 'btn', type: 'button', onclick: () => openWish(k.key) }, '갖고 싶은 물건')),
     );
   }));
 }
+
+/* ----- 입력 창 (쓴 돈 적기 / 14일 생각하기) ----- */
+function openSheet(id, focusName) {
+  const ov = $(id);
+  ov.hidden = false;
+  const f = ov.querySelector('form');
+  setTimeout(() => (f[focusName] || f.querySelector('input')).focus(), 0);
+}
+function closeSheet(id) { $(id).hidden = true; }
+function openSpend(kid) {
+  ui.spendKid = kid; renderSeg('spendKid');
+  const f = $('spendForm'); delete f.dataset.wishId; setMsg($('spendMsg'), '');
+  openSheet('spendSheet', 'item');
+}
+function openWish(kid) {
+  ui.wishKid = kid; renderSeg('wishKid'); setMsg($('wishMsg'), '');
+  openSheet('wishSheet', 'item');
+}
+for (const id of ['spendSheet', 'wishSheet']) {
+  $(id).addEventListener('click', (e) => { if (e.target === $(id) || e.target.closest('[data-close]')) closeSheet(id); });
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSheet('spendSheet'); closeSheet('wishSheet'); } });
 
 function renderSeg(id) {
   $(id).replaceChildren(...CONFIG.KIDS.map((k) =>
@@ -425,54 +517,49 @@ function renderSeg(id) {
 
 function renderWish() {
   const t = todayStr();
-  const items = data.wish.filter((w) => w.status === '기다리는중').sort((a, b) => a.askedDate.localeCompare(b.askedDate));
+  const items = data.wish.filter((w) => w.status === '기다리는중' && (ui.tab === '전체' || w.kid === ui.tab)).sort((a, b) => a.askedDate.localeCompare(b.askedDate));
   const box = $('wishList');
-  if (!items.length) { box.replaceChildren(el('div', { class: 'empty' }, '생각 중인 물건이 없어요.')); return; }
-  box.replaceChildren(el('table', {},
-    el('thead', {}, el('tr', {}, el('th', {}, '누구'), el('th', {}, '물건'), el('th', {}, '가격'), el('th', {}, '살 수 있는 날'), el('th', {}, ''))),
-    el('tbody', {}, items.map((w) => {
-      const k = kidOf(w.kid);
-      const canDate = addDays(w.askedDate, CONFIG.THINK_DAYS);
-      const left = daysBetween(t, canDate);
-            return el('tr', {},
-        el('td', {}, el('span', { class: 'chip ' + k.cls }, k.key)),
-        el('td', {}, w.item, el('div', { style: 'color:var(--muted);font-size:13px' }, w.reason)),
-        el('td', { class: 'num' }, won(Number(w.price))),
-        el('td', {}, el('span', { class: 'dday' + (left <= 0 ? ' ready' : '') }, left <= 0 ? '살 수 있어요' : `D-${left}`), el('div', { style: 'color:var(--muted);font-size:13px' }, `${showDate(canDate)}부터`)),
-        el('td', {},
-          left <= 0 ? el('button', { class: 'small-btn', type: 'button', onclick: () => buyWish(w) }, '샀어요') : null, ' ',
-          el('button', { class: 'small-btn', type: 'button', onclick: () => { if (confirm(`"${w.item}" 안 사기로 할까요?`)) mutate({ action: 'update', sheet: 'wish', id: w.id, patch: { status: '안삼' } }, $('wishMsg'), '마음이 바뀌었어요. 한도는 그대로예요.'); } }, '안 살래요'),
-        ),
-      );
-    })),
-  ));
+  if (!items.length) { box.replaceChildren(el('div', { class: 'empty' }, '지금 생각 중인 물건이 없어요. 10만 원이 넘는 물건은 카드의 "갖고 싶은 물건"으로 적어요.')); return; }
+  box.replaceChildren(el('div', { class: 'wishes' }, items.map((w) => {
+    const k = kidOf(w.kid);
+    const canDate = addDays(w.askedDate, CONFIG.THINK_DAYS);
+    const left = daysBetween(t, canDate);
+    const passed = Math.max(0, Math.min(CONFIG.THINK_DAYS, CONFIG.THINK_DAYS - left));
+    return el('div', { class: 'wish' },
+      el('div', { class: 'line' }, el('span', { class: 'chip ' + k.cls }, k.key), el('span', { class: 'item' }, w.item), el('span', { class: 'price' }, won(Number(w.price)))),
+      el('div', { class: 'why' }, `이유: ${w.reason || '-'} · ${showDate(w.askedDate)}에 말했어요`),
+      el('div', { class: 'dots', role: 'img', 'aria-label': `${CONFIG.THINK_DAYS}일 중 ${passed}일 지났어요` },
+        Array.from({ length: CONFIG.THINK_DAYS }, (_, i) => el('div', { class: i < passed ? 'on' : '' }))),
+      el('div', { class: 'foot' },
+        el('span', {}, el('span', { class: 'dday' + (left <= 0 ? ' ready' : '') }, left <= 0 ? '살 수 있어요' : `D-${left}`), left <= 0 ? `${showDate(canDate)}부터 살 수 있어요 · 한도에서 빠져요` : `${showDate(canDate)}부터 살 수 있어요`),
+        el('span', {},
+          left <= 0 ? el('button', { class: 'small-btn go', type: 'button', onclick: () => buyWish(w) }, '샀어요') : null, ' ',
+          el('button', { class: 'small-btn', type: 'button', onclick: () => { if (confirm(`"${w.item}" 안 사기로 할까요?`)) mutate({ action: 'update', sheet: 'wish', id: w.id, patch: { status: '안삼' } }, $('wishListMsg'), '마음이 바뀌었어요. 한도는 그대로예요.'); } }, '안 살래요'))),
+    );
+  })));
 }
 
 function buyWish(w) {
   ui.spendKid = w.kid;
   const f = $('spendForm');
+  delete f.dataset.wishId;
   f.date.value = todayStr(); f.type.value = '사용'; f.item.value = w.item; f.amount.value = w.price;
   f.dataset.wishId = w.id;
   renderSeg('spendKid');
   setMsg($('spendMsg'), '금액을 확인하고 저장하기를 눌러 주세요.', 'warn');
-  f.scrollIntoView({ behavior: 'smooth', block: 'center' });
-}
-
-function renderFilters() {
-  const opts = ['전체', ...CONFIG.KIDS.map((k) => k.key)];
-  $('filters').replaceChildren(...opts.map((o) => el('button', { type: 'button', 'aria-pressed': String(ui.filter === o), onclick: () => { ui.filter = o; renderFilters(); renderHistory(); } }, o === '전체' ? '전체' : kidOf(o).name)));
+  openSheet('spendSheet', 'amount');
 }
 
 function renderHistory() {
   const rows = data.spend
-    .filter((r) => ui.filter === '전체' || r.kid === ui.filter)
+    .filter((r) => ui.tab === '전체' || r.kid === ui.tab)
     .sort((a, b) => (a.date === b.date ? String(b.createdAt).localeCompare(String(a.createdAt)) : b.date.localeCompare(a.date)))
     .slice(0, 100);
   if (!rows.length) { $('history').replaceChildren(el('div', { class: 'empty' }, '아직 기록이 없어요.')); return; }
   // 월 제목 줄: 아이마다 그 달에 쓴 돈 + 그 달 말에 남아서 다음 달로 넘어간 한도 (이번 달은 지금 남은 한도)
   // 100개 제한과 상관없이 기록 전부로 계산 (compute의 months)
   const t = todayStr(), curY = t.slice(0, 4), curYm = t.slice(0, 7);
-  const kids = ui.filter === '전체' ? CONFIG.KIDS : [kidOf(ui.filter)];
+  const kids = shownKids();
   const calc = Object.fromEntries(kids.map((k) => [k.key, compute(k.key, t).months]));
   const monthLabel = (ym) => { const [y, m] = ym.split('-'); return (y === curY ? '' : `${y}년 `) + `${Number(m)}월`; };
   const monthRow = (ym) => el('tr', { class: 'month-row' }, el('td', { colspan: '6' },
@@ -562,7 +649,7 @@ $('spendForm').addEventListener('submit', async (ev) => {
     delete f.dataset.wishId;
   }
   btn.disabled = false;
-  if (ok) { f.item.value = ''; f.amount.value = ''; f.type.value = '사용'; f.date.value = todayStr(); }
+  if (ok) { f.item.value = ''; f.amount.value = ''; f.type.value = '사용'; f.date.value = todayStr(); setTimeout(() => closeSheet('spendSheet'), 900); }
 });
 
 $('wishForm').addEventListener('submit', async (ev) => {
@@ -574,7 +661,7 @@ $('wishForm').addEventListener('submit', async (ev) => {
   const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
   const ok = await mutate({ action: 'add', sheet: 'wish', row }, msg, `${showDate(addDays(row.askedDate, CONFIG.THINK_DAYS))}부터 살 수 있어요.`);
   btn.disabled = false;
-  if (ok) { f.item.value = ''; f.price.value = ''; f.reason.value = ''; f.askedDate.value = todayStr(); }
+  if (ok) { f.item.value = ''; f.price.value = ''; f.reason.value = ''; f.askedDate.value = todayStr(); setTimeout(() => closeSheet('wishSheet'), 1400); }
 });
 
 /* ===== PIN ===== */
@@ -584,7 +671,7 @@ function pinDialog({ title, note, cancel }) {
   return new Promise((resolve) => {
     const input = el('input', { type: 'password', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' });
     const close = (v) => { ov.remove(); resolve(v); };
-    const ov = el('div', { class: 'overlay' },
+    const ov = el('div', { class: 'overlay pin' },
       el('form', { class: 'dialog', onsubmit: (e) => { e.preventDefault(); if (input.value) close(input.value); } },
         el('h2', {}, title),
         el('div', { style: 'color:var(--muted);font-size:15px' }, note),
@@ -597,7 +684,7 @@ function pinDialog({ title, note, cancel }) {
   });
 }
 async function askPin(note) {
-  if (DEMO || document.querySelector('.overlay')) return;
+  if (DEMO || document.querySelector('.overlay.pin')) return;
   const pin = await pinDialog({ title: '가족 PIN 입력', note: note || '엄마 아빠가 알려준 가족 PIN을 입력해 주세요. 이 기기에서는 한 번만 입력하면 돼요.' });
   store.set('allowance-pin', pin);
   load();
