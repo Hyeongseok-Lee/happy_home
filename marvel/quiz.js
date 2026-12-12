@@ -6,7 +6,7 @@
  * 문제 종류: 순서(먼저 나온 영화), 연도, 악당, 주인공, 묶음(어느 시리즈?)
  */
 (function (root) {
-  const GROUP_NAMES = { mcu: '어벤져스 세계', xmen: '엑스맨', spider: '스파이더맨', venom: '베놈과 친구들', ff: '판타스틱 4', etc: '그 밖의 옛날 마블 영화' };
+  const GROUP_NAMES = { mcu: '어벤져스 세계', xmen: '엑스맨', deadpool: '데드풀', spider: '스파이더맨', venom: '베놈과 친구들', ff: '판타스틱 4', etc: '그 밖의 옛날 마블 영화' };
 
   function shuffle(a, rand) {
     a = a.slice();
@@ -46,7 +46,7 @@
       const choices = shuffle([m, other], rand);
       const first = m.year < other.year ? m : other;
       return {
-        label: '순서', text: '둘 중에 먼저 나온 영화는?',
+        label: '순서', text: '둘 중에 먼저 나온 건?',
         choices: choices.map((x) => x.title), answer: choices.indexOf(first),
         explain: `${topic(first)} ${first.year}년, ${topic(first === m ? other : m)} ${(first === m ? other : m).year}년에 나왔어요.`,
       };
@@ -74,7 +74,7 @@
     },
     // 어느 묶음? 제목에 묶음 이름이 보이면(예: 엑스맨 2) 너무 쉬우니까 뺀다
     group(m, all, rand) {
-      if (/엑스맨|스파이더맨|베놈|판타스틱/.test(m.title) && m.group !== 'mcu') return null;
+      if (/엑스맨|데드풀|스파이더맨|베놈|판타스틱/.test(m.title) && m.group !== 'mcu') return null;
       if (m.also) return null; // 두 묶음에 다 있는 영화는 정답이 둘이라 뺀다
       const q = withWrong(GROUP_NAMES[m.group], Object.keys(GROUP_NAMES).map((k) => GROUP_NAMES[k]), 3, rand);
       return q && Object.assign(q, { label: '시리즈', text: `${topic(m)} 어느 묶음에 들어 있을까?`, explain: `${topic(m)} "${GROUP_NAMES[m.group]}"에 있어요.` });

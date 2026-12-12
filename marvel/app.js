@@ -2,7 +2,7 @@
 const CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbxRxnSlo-rZ42q91i7s0l42bjEgE6RqS9wSujG7nRceUAZnqdng_SEL0H9nXIMehw01/exec', // Apps Script 웹 앱 URL (…/exec). 비워 두면 이 기기에만 저장하는 체험 모드
 };
-const { GROUPS, MOVIES, groupMovies, released } = Movies;
+const { GROUPS, MOVIES, groupMovies, released, opensText } = Movies;
 const { makeQuiz, cheer } = Quiz;
 
 /* ===== 공통 ===== */
@@ -39,7 +39,7 @@ function setMsg(n, text, kind) { n.textContent = text || ''; n.className = 'msg'
 /* ===== 데이터 ===== */
 let recs = {}; // 영화ID → { seen, want, date, stars, note, at }
 let loaded = false;
-const ui = { tab: 'list', filter: 'all', closed: {} };
+const ui = { tab: 'list', filter: 'all', closed: {}, byHero: store.get('marvel-by-hero') === '1' };
 
 // 주소 끝에 ?sample 을 붙이면 예시 기록으로 보는 샘플 모드 (구글 시트와 상관없음, 이 기기에만 저장)
 const SAMPLE = new URLSearchParams(location.search).get('sample');
@@ -159,22 +159,19 @@ function summaryCard() {
   const want = MOVIES.filter((m) => recs[m.id] && recs[m.id].want).length;
   const five = seen.filter((m) => recs[m.id].stars === 5).length;
   const soon = MOVIES.length - out.length;
-  // 최근 본 영화: 본 날짜가 있으면 그걸로, 없으면 저장한 시각으로
-  const last = seen.slice().sort((a, b) => {
-    const ka = recs[a.id].date || recs[a.id].at.slice(0, 10), kb = recs[b.id].date || recs[b.id].at.slice(0, 10);
-    return ka < kb ? 1 : ka > kb ? -1 : 0;
-  })[0];
+  // 최근 본 영화: 마지막으로 저장한 시각으로
+  const last = seen.slice().sort((a, b) => (recs[a.id].at < recs[b.id].at ? 1 : recs[a.id].at > recs[b.id].at ? -1 : 0))[0];
   const best = store.get(BEST_KEY);
   const pct = out.length ? (seen.length / out.length) * 100 : 0;
   const stat = (k, v) => el('div', { class: 'stat' }, el('div', { class: 'k' }, k), el('div', { class: 'v', title: v }, v));
   return el('section', { class: 'sum' },
     el('div', {},
-      el('div', { style: 'font-weight:700;color:var(--red-deep)' }, '지금까지 본 마블 영화'),
+      el('div', { style: 'font-weight:700;color:var(--red-deep)' }, '지금까지 본 마블 영화·드라마'),
       el('div', { class: 'big num' }, `${seen.length}편 `, el('small', {}, `/ ${out.length}편`)),
-      el('div', { class: 'progress', role: 'img', 'aria-label': `나온 영화 ${out.length}편 중 ${seen.length}편을 봤어요` }, el('div', { style: `width:${pct.toFixed(1)}%` })),
+      el('div', { class: 'progress', role: 'img', 'aria-label': `나온 작품 ${out.length}편 중 ${seen.length}편을 봤어요` }, el('div', { style: `width:${pct.toFixed(1)}%` })),
       el('div', { style: 'font-size:14px;color:var(--muted);margin-top:6px' },
-        seen.length === out.length && out.length ? '나온 영화를 전부 봤어! 🏆' : `${out.length - seen.length}편 남았어요.`,
-        soon ? ` 곧 나올 영화도 ${soon}편 있어요.` : '')),
+        seen.length === out.length && out.length ? '나온 작품을 전부 봤어! 🏆' : `${out.length - seen.length}편 남았어요.`,
+        soon ? ` 앞으로 나올 작품도 ${soon}편 있어요.` : '')),
     el('div', { class: 'stats' },
       stat('💖 보고 싶은 영화', `${want}편`),
       stat('⭐ 별 5개 준 영화', `${five}편`),
@@ -200,15 +197,20 @@ function groupCards() {
   const t = todayStr();
   const cards = [];
   for (const g of GROUPS) {
-    const all = groupMovies(g.key);
+    const hero = g.key === 'mcu' && ui.byHero;
+    const all = groupMovies(g.key, hero);
     const shown = all.filter((x) => matches(x.m));
     if (!shown.length) continue;
     const seenN = all.filter((x) => recs[x.m.id] && recs[x.m.id].seen).length;
-    const body = el('div', { class: 'g-body' }, el('p', { class: 'g-note' }, g.note));
+    const body = el('div', { class: 'g-body' });
+    if (g.key === 'mcu') body.append(modeSeg());
+    body.append(el('p', { class: 'g-note' }, hero ? '히어로별로 모았어요. 같은 히어로 안에서는 나온 순서예요.' : g.note));
     let sub = null;
     for (const x of shown) {
       if (x.sub && x.sub !== sub) { sub = x.sub; body.append(el('div', { class: 'sub' }, sub)); }
-      body.append(movieRow(x.m, all.indexOf(x) + 1, t));
+      // 번호: 나온 순서로 볼 때는 묶음 전체에서, 히어로별로 볼 때는 그 히어로 칸 안에서
+      const no = hero ? all.filter((y) => y.sub === x.sub).indexOf(x) + 1 : all.indexOf(x) + 1;
+      body.append(movieRow(x.m, no, t));
     }
     const d = el('details', { class: 'group' },
       el('summary', {},
@@ -223,13 +225,21 @@ function groupCards() {
   return cards;
 }
 
+// 어벤져스 세계: 나온 순서 ↔ 히어로별
+function modeSeg() {
+  const set = (v) => { ui.byHero = v; store.set('marvel-by-hero', v ? '1' : '0'); render(); };
+  return el('div', { class: 'mode-seg', role: 'group', 'aria-label': '어벤져스 세계 보는 방법' },
+    el('button', { type: 'button', 'aria-pressed': String(!ui.byHero), onclick: () => set(false) }, '📅 나온 순서'),
+    el('button', { type: 'button', 'aria-pressed': String(ui.byHero), onclick: () => set(true) }, '🦸 히어로별'));
+}
+
 function movieRow(m, no, t) {
   const r = recs[m.id];
   const out = released(m, t);
   const meta = [el('span', {}, `${m.year}년`)];
-  if (!out) meta.push(el('span', { class: 'tag soon' }, `${longDate(m.opens)} 개봉 예정`));
+  if (m.kind !== '영화') meta.push(el('span', { class: 'tag kind' }, m.kind === '드라마' ? '📺 드라마' : '🎨 애니메이션'));
+  if (!out) meta.push(el('span', { class: 'tag soon' }, `${opensText(m)} 개봉 예정`));
   if (m.adult) meta.push(el('span', { class: 'tag adult' }, '청소년 관람불가'));
-  if (r && r.seen && r.date) meta.push(el('span', {}, `${longDate(r.date)}에 봤어요`));
   const right = r && r.seen
     ? el('span', { class: 'right' }, el('span', { class: 'tag seen' }, '봤어요'), r.stars ? el('span', { class: 'stars', 'aria-label': `별 ${r.stars}개` }, starText(r.stars)) : null)
     : r && r.want ? el('span', { class: 'right' }, el('span', { class: 'tag want' }, '💖 보고 싶어')) : el('span', { class: 'right' });
@@ -249,13 +259,11 @@ function openMovie(m) {
   const r = recs[m.id] || {};
   const f = $('movieForm');
   form.m = m; form.seen = !!r.seen; form.want = !!r.want; form.stars = r.stars || 0;
-  f.date.value = r.date || '';
-  f.date.max = todayStr();
   f.note.value = r.note || '';
   $('mTitle').textContent = m.title;
   const g = GROUPS.find((x) => x.key === m.group);
   const out = released(m, todayStr());
-  $('mInfo').textContent = `${m.year}년 · ${g.name}${m.sub ? ' · ' + m.sub : ''}${m.also ? ' · ' + GROUPS.find((x) => x.key === m.also).name + '에도 있어요' : ''}${m.adult ? ' · 청소년 관람불가' : ''}${out ? '' : ` · ${longDate(m.opens)} 개봉 예정이라 아직 볼 수 없어요`}`;
+  $('mInfo').textContent = `${m.year}년 · ${m.kind} · ${g.name}${m.sub ? ' · ' + m.sub : ''}${m.also ? ' · ' + GROUPS.find((x) => x.key === m.also).name + '에도 있어요' : ''}${m.adult ? ' · 청소년 관람불가' : ''}${out ? '' : ` · ${opensText(m)} 개봉 예정이라 아직 볼 수 없어요`}`;
   setMsg($('mMsg'), '');
   paintForm();
   $('movieSheet').hidden = false;
@@ -284,9 +292,10 @@ $('movieForm').addEventListener('submit', async (ev) => {
   const f = ev.target, msg = $('mMsg'), m = form.m;
   const row = {
     id: m.id, title: m.title, seen: form.seen, want: form.want,
-    date: form.seen ? f.date.value : '', stars: form.seen ? form.stars : 0, note: form.seen ? f.note.value.trim() : '',
+    // 본 날짜 칸은 뺐다. 예전에 적은 날짜는 시트에 그대로 둔다
+    date: form.seen ? (recs[m.id] && recs[m.id].date) || '' : '',
+    stars: form.seen ? form.stars : 0, note: form.seen ? f.note.value.trim() : '',
   };
-  if (row.date && row.date > todayStr()) return setMsg(msg, '본 날짜가 오늘보다 뒤예요. 다시 골라 줘.', 'bad');
   const btn = $('mSubmit'); btn.disabled = true;
   setMsg(msg, '저장하는 중…');
   try {
