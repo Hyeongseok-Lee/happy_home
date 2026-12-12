@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#c8102e">
+<title>우빈이의 마블 노트</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/marvel.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="마블 노트">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+  :root {
+    --bg: #fff6f5; --card: #ffffff; --ink: #2a1a1c; --muted: #6b5a5c; --line: #f3e1e0; --field: #e9c9c8;
+    --red: #c8102e; --red-deep: #8f0b20; --red-soft: #fde6e8; --red-mid: #f6b9c0;
+    --star: #f2a900; --ok: #1d7a4a; --ok-soft: #dff3e8; --bad: #b3261e;
+    --radius: 22px;
+    --display: "Jua", "Noto Sans KR", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    font-size: 16px; line-height: 1.5;
+  }
+  .top { background: var(--red); color: #fff; padding: 22px 20px 0; }
+  .top-in { max-width: 1080px; margin: 0 auto; }
+  h1 { font-family: var(--display); font-weight: 400; font-size: 32px; line-height: 1.2; margin: 0; }
+  .top p { margin: 2px 0 14px; opacity: .9; font-size: 15px; }
+  .tabs { display: flex; gap: 6px; }
+  .tabs button { border: 0; background: rgba(255,255,255,.18); color: #fff; font: inherit; font-family: var(--display); font-size: 19px; padding: 10px 20px; border-radius: 16px 16px 0 0; cursor: pointer; min-height: 50px; }
+  .tabs button[aria-selected="true"] { background: var(--bg); color: var(--red-deep); }
+  main { max-width: 1080px; margin: 0 auto; padding: 20px 20px 48px; }
+  h2 { font-family: var(--display); font-weight: 400; font-size: 22px; margin: 0 0 12px; }
+  .banner { background: #fff4cc; border-radius: 14px; padding: 10px 14px; margin-bottom: 16px; font-size: 15px; color: #5a4a2a; }
+  .banner.err { background: #fdecea; color: var(--bad); }
+  .stack { display: flex; flex-direction: column; gap: 18px; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 18px 20px; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* 얼마나 봤을까 */
+  .sum { background: #fff; border: 3px solid var(--red); border-radius: 26px; padding: 20px 22px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 720px) { .sum { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; } }
+  .sum .big { font-family: var(--display); font-size: clamp(36px, 8vw, 52px); line-height: 1.1; color: var(--red-deep); }
+  .sum .big small { font-size: .5em; color: var(--muted); }
+  .progress { height: 18px; background: var(--red-soft); border-radius: 999px; overflow: hidden; margin-top: 10px; }
+  .progress > div { height: 100%; background: var(--red); border-radius: 999px; min-width: 4px; }
+  .sum .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .stat { background: var(--red-soft); border-radius: 16px; padding: 10px 14px; min-width: 0; }
+  .stat .k { font-size: 13px; color: var(--muted); }
+  .stat .v { font-family: var(--display); font-size: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* 고르기 */
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 2px solid var(--field); background: #fff; border-radius: 999px; padding: 8px 16px; font: inherit; font-weight: 700; color: var(--muted); min-height: 44px; cursor: pointer; }
+  .chip[aria-pressed="true"] { border-color: var(--red); background: var(--red); color: #fff; }
+
+  /* 묶음 */
+  details.group { background: #fff; border-radius: var(--radius); overflow: hidden; }
+  details.group > summary { list-style: none; cursor: pointer; padding: 16px 20px; display: flex; align-items: center; gap: 12px; }
+  details.group > summary::-webkit-details-marker { display: none; }
+  details.group > summary::after { content: '▼'; margin-left: auto; color: var(--red); font-size: 14px; transition: transform .2s; }
+  details.group:not([open]) > summary::after { transform: rotate(-90deg); }
+  .g-emoji { font-size: 28px; line-height: 1; }
+  .g-name { font-family: var(--display); font-size: 22px; }
+  .g-count { font-size: 14px; color: var(--muted); }
+  .g-body { padding: 0 20px 14px; }
+  .g-note { color: var(--muted); font-size: 14px; margin: -6px 0 6px; }
+  .sub { font-family: var(--display); font-size: 17px; color: var(--red-deep); margin: 14px 0 4px; }
+
+  .movie { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 12px 6px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+  .movie:last-child { border-bottom: 0; }
+  .movie:hover, .movie:focus-visible { background: #fff3f3; outline: none; }
+  .movie .no { width: 34px; height: 34px; border-radius: 50%; background: var(--red-soft); color: var(--red-deep); display: flex; align-items: center; justify-content: center; font-family: var(--display); font-size: 16px; }
+  .movie.seen .no { background: var(--red); color: #fff; }
+  .movie .t, .movie .note, .movie .stars { display: block; }
+  .movie .t { font-weight: 700; overflow-wrap: anywhere; }
+  .movie .meta { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+  .movie .note { font-size: 14px; color: var(--ink); margin-top: 2px; }
+  .movie .right { text-align: right; white-space: nowrap; }
+  .tag { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .tag.seen { background: var(--red); color: #fff; }
+  .tag.want { background: #fff; color: var(--red-deep); border: 2px solid var(--red-mid); }
+  .tag.soon { background: #fff4cc; color: #6b5100; }
+  .tag.adult { background: #f1eded; color: var(--muted); }
+  .stars { color: var(--star); letter-spacing: 1px; font-size: 15px; }
+  .empty { color: var(--muted); padding: 12px 0; }
+
+  /* 퀴즈 */
+  .quiz { background: #fff; border-radius: 26px; padding: 24px; max-width: 720px; margin: 0 auto; width: 100%; }
+  .quiz .qhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--muted); font-size: 15px; margin-bottom: 8px; }
+  .quiz .qtext { font-family: var(--display); font-size: clamp(22px, 5vw, 28px); line-height: 1.35; margin: 6px 0 18px; }
+  .choices { display: grid; gap: 10px; }
+  .choice { border: 2px solid var(--field); background: #fff; border-radius: 16px; padding: 14px 16px; font: inherit; font-size: 18px; font-weight: 700; text-align: left; cursor: pointer; min-height: 58px; color: var(--ink); display: flex; align-items: center; gap: 10px; }
+  .choice:hover:not(:disabled) { border-color: var(--red); background: #fff3f3; }
+  .choice:disabled { cursor: default; }
+  .choice .mark { margin-left: auto; font-size: 15px; }
+  .choice.right { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+  .choice.wrong { border-color: var(--bad); background: #fdecea; color: var(--bad); }
+  .explain { margin: 16px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--red-soft); font-size: 16px; }
+  .score-big { font-family: var(--display); font-size: 64px; color: var(--red); line-height: 1.1; text-align: center; margin: 8px 0; }
+  .center { text-align: center; }
+  .qbar { height: 8px; background: var(--red-soft); border-radius: 999px; overflow: hidden; margin-bottom: 12px; }
+  .qbar > div { height: 100%; background: var(--red); }
+  .toggle { display: flex; align-items: center; gap: 10px; margin: 14px 0; font-size: 16px; cursor: pointer; }
+  .toggle input { width: 24px; height: 24px; accent-color: var(--red); min-height: 0; }
+
+  /* 버튼, 입력 */
+  input, button, textarea { font: inherit; }
+  input[type="date"], input[type="text"], input[type="password"] { border: 1px solid var(--field); border-radius: 10px; padding: 10px 12px; color: var(--ink); background: #fff; min-height: 48px; width: 100%; }
+  .primary { width: 100%; border: 0; border-radius: 14px; background: var(--red); color: #fff; font-weight: 700; padding: 14px; min-height: 54px; cursor: pointer; font-size: 17px; }
+  .primary:disabled { opacity: .5; cursor: default; }
+  .link { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; padding: 4px 6px; font-size: 14px; }
+  .msg { min-height: 24px; font-size: 15px; margin-top: 8px; }
+  .msg:empty { min-height: 0; margin: 0; }
+  .msg.bad { color: var(--bad); } .msg.ok { color: var(--ok); }
+  .foot-links { text-align: center; margin: 18px 0 0; }
+
+  /* 영화 창 */
+  .overlay { position: fixed; inset: 0; background: rgba(42,26,28,.45); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+  .overlay[hidden] { display: none; }
+  .sheet { background: #fff; border-radius: var(--radius); padding: 22px; width: 100%; max-width: 520px; max-height: calc(100vh - 40px); overflow-y: auto; }
+  .sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+  .sheet-head h2 { margin: 0; }
+  .sheet .info { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+  .small-btn { border: 1px solid var(--field); background: #fff; border-radius: 10px; padding: 6px 12px; cursor: pointer; font-size: 14px; min-height: 40px; flex: none; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .seg button { border: 2px solid var(--field); background: #fff; border-radius: 14px; padding: 10px; font-weight: 700; color: var(--muted); min-height: 58px; cursor: pointer; font-size: 17px; }
+  .seg button[aria-pressed="true"] { border-color: var(--red); background: var(--red); color: #fff; }
+  .seg button:disabled { opacity: .45; cursor: default; }
+  .field { display: flex; flex-direction: column; font-size: 14px; color: var(--muted); gap: 4px; margin-bottom: 12px; }
+  .star-pick { display: flex; gap: 4px; }
+  .star-pick button { border: 0; background: none; font-size: 36px; line-height: 1; padding: 4px; cursor: pointer; color: #e6d8d8; min-width: 48px; min-height: 48px; }
+  .star-pick button.on { color: var(--star); }
+  .dialog { background: #fff; border-radius: var(--radius); padding: 24px; width: 100%; max-width: 360px; }
+  .dialog input { font-size: 24px; text-align: center; letter-spacing: 8px; margin: 12px 0; }
+
+  /* 불러오는 중 / 저장하는 중 */
+  .busy-chip { position: fixed; top: 12px; left: 50%; transform: translate(-50%, -8px); z-index: 30; display: flex; align-items: center; gap: 8px; background: var(--ink); color: #fff; border-radius: 999px; padding: 8px 16px; font-size: 15px; font-weight: 700; box-shadow: 0 4px 14px rgba(42,26,28,.25); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+  .busy-chip.on { opacity: 1; transform: translate(-50%, 0); transition-delay: .15s; }
+  .spin { width: 16px; height: 16px; border-radius: 50%; border: 3px solid rgba(255,255,255,.35); border-top-color: #fff; animation: spin .8s linear infinite; flex: none; }
+  .spin.dark { border-color: rgba(42,26,28,.15); border-top-color: var(--red); width: 22px; height: 22px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-box { display: flex; align-items: center; gap: 10px; color: var(--muted); padding: 28px 20px; font-size: 16px; background: #fff; border-radius: 26px; }
+  @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="top-in">
+    <h1>우빈이의 마블 노트</h1>
+    <p>본 영화를 체크하고, 별점이랑 감상도 남겨 봐!</p>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tabList" aria-selected="true">🎬 영화 목록</button>
+      <button type="button" role="tab" id="tabQuiz" aria-selected="false">❓ 퀴즈</button>
+    </div>
+  </div>
+</div>
+<main>
+  <div id="banner"></div>
+  <div class="stack" id="app"></div>
+  <p class="foot-links"><button class="link" id="lockBtn" type="button">PIN 다시 입력</button></p>
+</main>
+
+<div class="overlay" id="movieSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <div class="sheet-head"><h2 id="mTitle">영화</h2><button class="small-btn" type="button" data-close>닫기</button></div>
+    <div class="info" id="mInfo"></div>
+    <form id="movieForm" autocomplete="off">
+      <div class="seg">
+        <button type="button" id="seenBtn">✅ 봤어요</button>
+        <button type="button" id="wantBtn">💖 보고 싶어</button>
+      </div>
+      <div id="seenFields">
+        <label class="field">언제 봤어? (몰라도 괜찮아)<input type="date" name="date"></label>
+        <div class="field">별점<div class="star-pick" id="starPick"></div></div>
+        <label class="field">한줄 감상<input type="text" name="note" maxlength="80" placeholder="예: 타노스가 너무 무서웠어!"></label>
+      </div>
+      <button class="primary" type="submit" id="mSubmit">저장하기</button>
+      <div class="msg" id="mMsg"></div>
+    </form>
+  </div>
+</div>
+
+<script src="movies.js"></script>
+<script src="quiz.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

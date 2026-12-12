@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "우빈이의 마블 노트",
+  "short_name": "마블 노트",
+  "description": "본 마블 영화를 체크하고 퀴즈도 푸는 노트",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff6f5",
+  "theme_color": "#c8102e",
+  "icons": [
+    { "src": "icons/marvel.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
