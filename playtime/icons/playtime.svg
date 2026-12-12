@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="256" height="512" fill="#1e8a4c"/>
+  <rect x="256" width="256" height="512" fill="#d63384"/>
+  <!-- 게임기(컨트롤러) 몸통 -->
+  <path d="M160 170h192c52 0 84 40 92 96l14 92c6 42-38 66-68 36l-48-50H170l-48 50c-30 30-74 6-68-36l14-92c8-56 40-96 92-96z" fill="#fff"/>
+  <!-- 십자 방향키 -->
+  <g fill="#24222e">
+    <rect x="148" y="226" width="26" height="78" rx="5"/>
+    <rect x="122" y="252" width="78" height="26" rx="5"/>
+  </g>
+  <!-- 버튼 네 개 -->
+  <circle cx="358" cy="232" r="15" fill="#1e8a4c"/>
+  <circle cx="358" cy="298" r="15" fill="#d63384"/>
+  <circle cx="325" cy="265" r="15" fill="#24222e"/>
+  <circle cx="391" cy="265" r="15" fill="#24222e"/>
+</svg>
