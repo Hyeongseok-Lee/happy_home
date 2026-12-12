@@ -2,15 +2,19 @@
 
 우빈의 학습 계획을 관리하는 웹앱. 화면은 GitHub Pages, 데이터는 구글 시트 + Apps Script.
 
-- 아이 화면: https://hyeongseok-lee.github.io/happy_home/study/ — 오늘 할 일 완료/취소, 이번 주, 전체 로드맵
-- 부모 화면: https://hyeongseok-lee.github.io/happy_home/study/parent.html — 진도 현황, 지난 날 완료 수정, 교재 추가·수정, 쉬는 날, 시간표
+- 아이 화면: https://hyeongseok-lee.github.io/happy_home/study/kid/ — 오늘 할 일 완료/취소, 이번 주, 전체 로드맵
+- 부모 화면: https://hyeongseok-lee.github.io/happy_home/study/parent/ — 진도 현황, 지난 날 완료 수정, 교재 추가·수정, 쉬는 날, 시간표
 - 샘플 모드: 주소 끝에 `?sample` (예시 기록, 이 기기에만 저장). `?sample=reset`이면 처음 상태로.
 
 ## 파일
 | 파일 | 역할 |
 | --- | --- |
-| `index.html` | 아이 화면 |
-| `parent.html` | 부모 화면 (부모 PIN) |
+| `kid/index.html`, `kid/manifest.webmanifest` | 아이 화면과 설치 정보 |
+| `parent/index.html` | 부모 화면 (부모 PIN). 앱으로 따로 설치되도록 폴더를 나눴다 |
+| `parent/manifest.webmanifest` | 부모 화면 설치 정보 |
+| `index.html`, `parent.html` | 예전 주소 → `kid/`, `parent/`로 넘겨 주는 페이지 |
+
+아이 화면과 부모 화면은 형제 폴더(`kid/`, `parent/`)다. 한쪽이 다른 쪽 폴더를 품으면 앱 설치 범위(scope)가 겹쳐 따로 설치되지 않는다.
 | `plan.js` | 일정 계산 `buildPlan()`과 시작 데이터 `makeSeed()` (DOM 없음, Node 테스트 가능) |
 | `common.js` | 설정(`CONFIG.API_URL`), 날짜·화면 도우미, 서버 통신, 체험·샘플 모드 |
 | `style.css` | 두 화면 공통 스타일 |
