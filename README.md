@@ -26,3 +26,6 @@
 
 ## 우빈이의 마블 노트 (marvel)
 - 주소: https://hyeongseok-lee.github.io/happy_home/marvel/ ([marvel/README.md](marvel/README.md))
+
+## 게임·만화 시간 기록 (playtime)
+- 주소: https://hyeongseok-lee.github.io/happy_home/playtime/ ([playtime/README.md](playtime/README.md))

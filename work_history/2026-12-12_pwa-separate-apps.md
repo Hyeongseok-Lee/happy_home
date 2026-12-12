@@ -11,6 +11,7 @@
 - 맨 위 `index.html`은 manifest 없는 앱 목록 페이지(우리 집 앱)로 새로 만들었다.
 - 예전 주소는 새 주소로 넘겨 준다: `/?sample` → `allowance/?sample`, `study/` → `study/kid/`, `study/parent.html` → `study/parent/` (검색어·#탭 유지).
 - `README.md`, `study/README.md` 주소와 파일 표 갱신.
+- 합치기 직전 main에 들어온 우빈이의 `playtime/`(형제 폴더라 겹치지 않음)을 PR 브랜치에 merge하고, 목록 페이지와 README에 게임·만화 시간 기록을 더했다.
 
 ## 정한 것과 이유
 - localStorage는 주소 경로가 아니라 사이트(hyeongseok-lee.github.io) 단위라서 폴더를 옮겨도 저장된 PIN·탭 선택이 그대로 남는다.
