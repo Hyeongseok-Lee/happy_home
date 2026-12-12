@@ -1,0 +1,473 @@
+/* 우빈·윤서의 게임·만화 시간 기록 — 화면 */
+const CONFIG = {
+  API_URL: 'https://script.google.com/macros/s/AKfycbxH02X_YxnPQOQQUGs2gV8VEU8KGO5liig47itz9uOlbNaZkYjDa3qP_dnTkVTV6Yql/exec', // Apps Script 웹 앱 URL (…/exec). 비워 두면 이 기기에만 저장하는 체험 모드
+};
+const { KINDS, KIND_ICON, PEOPLE, toMin, minutes, overBy, addDays, compare, check, dur, clock } = Play;
+
+/* ===== 공통 ===== */
+const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(2, '0');
+const KST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
+const KST_T = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const todayStr = () => KST.format(new Date()); // 기기 설정과 상관없이 항상 한국 날짜
+const nowHM = () => KST_T.format(new Date()); // 한국 시각 'HH:mm'
+const normDate = (v) => {
+  const s = String(v || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(s.replace(/\s*\(.*\)\s*$/, ''));
+  return isNaN(d) ? '' : KST.format(d);
+};
+const normTime = (v) => { const m = String(v || '').trim().match(/^(\d{1,2}):(\d{2})/); return m ? pad(m[1]) + ':' + m[2] : ''; };
+const WEEK = '일월화수목금토';
+const dayName = (d) => WEEK[new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))).getUTCDay()];
+const dayLabel = (d, t) => {
+  if (d === t) return '오늘';
+  if (d === addDays(t, -1)) return '어제';
+  return `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일 ${dayName(d)}요일`;
+};
+const CLS = { '우빈': 'woobin', '윤서': 'yunseo' };
+
+function el(tag, attrs = {}, ...children) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') n.className = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) n.setAttribute(k, v);
+  }
+  for (const c of children.flat()) if (c != null && c !== false) n.append(c instanceof Node ? c : String(c));
+  return n;
+}
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+function setMsg(n, text, kind) { n.textContent = text || ''; n.className = 'msg' + (kind ? ' ' + kind : ''); }
+
+/* ===== 누구 / 데이터 ===== */
+// 이 기기에는 지금 쓰는 사람 한 명과 그 사람 PIN만 기억한다. "바꾸기"를 누르면 PIN을 지워서, 다른 사람 기록은 그 사람 PIN이 있어야 볼 수 있다
+const WHO_KEY = 'playtime-who', PIN_KEY = 'playtime-pin';
+let who = store.get(WHO_KEY);
+if (!PEOPLE.includes(who)) who = null;
+let records = [];
+let loaded = false;
+const ui = { days: 7 };
+
+// 주소 끝에 ?sample 을 붙이면 예시 기록으로 보는 샘플 모드 (구글 시트와 상관없음, 이 기기에만 저장)
+const SAMPLE = new URLSearchParams(location.search).get('sample');
+const DEMO = SAMPLE != null || !CONFIG.API_URL;
+const demoKey = () => (SAMPLE != null ? 'playtime-sample-v1-' : 'playtime-demo-v1-') + who;
+if (SAMPLE != null) setupSample();
+
+// 오늘까지 10일 동안의 예시 기록 (오늘 기록은 지금 시각보다 앞의 것만)
+function setupSample() {
+  const t = todayStr(), now = toMin(nowHM());
+  for (const p of PEOPLE) {
+    const key = 'playtime-sample-v1-' + p;
+    if (SAMPLE !== 'reset' && store.get(key)) continue;
+    const list = [];
+    let n = 0;
+    const r = (k, kind, s, pr, e) => {
+      const date = addDays(t, -k);
+      if (k === 0 && toMin(e || pr) > now) return;
+      list.push({ id: p + ++n, who: p, date, kind, start: s, promise: pr, end: e, at: `${date}T${s}:00` });
+    };
+    const plan = p === '우빈'
+      ? [[9, '게임', '16:00', '16:30', '16:45'], [8, '유튜브', '19:00', '19:20', '19:20'], [7, '게임', '15:00', '16:00', '16:10'], [6, '만화 영상', '18:30', '19:00', '18:55'],
+        [5, '게임', '16:00', '16:30', '16:30'], [4, '유튜브', '20:00', '20:20', '20:35'], [3, '게임', '14:00', '15:00', '15:20'], [2, '만화 영상', '17:00', '17:30', '17:30'],
+        [1, '게임', '16:00', '16:40', '16:50'], [1, '유튜브', '19:30', '19:50', '19:50'], [0, '게임', '09:00', '09:40', '09:55'], [0, '만화 영상', '10:30', '11:00', '11:00']]
+      : [[9, '만화 영상', '17:00', '17:30', '17:30'], [8, '유튜브', '18:00', '18:20', '18:30'], [7, '만화 영상', '16:00', '16:40', '16:40'], [6, '게임', '15:00', '15:30', '15:25'],
+        [5, '유튜브', '19:00', '19:20', '19:20'], [4, '만화 영상', '17:00', '17:30', '17:45'], [3, '게임', '15:00', '15:20', '15:20'], [2, '유튜브', '18:30', '18:50', '19:00'],
+        [1, '만화 영상', '16:00', '16:30', '16:30'], [0, '유튜브', '09:30', '09:50', '09:50']];
+    plan.forEach((x) => r(...x));
+    store.set(key, JSON.stringify(list));
+  }
+}
+
+function demoApi(body) {
+  let list = [];
+  try { list = JSON.parse(store.get(demoKey())) || []; } catch {}
+  const now = new Date().toISOString();
+  if (body.action === 'add') list.push({ ...body.row, id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()), who, at: now });
+  if (body.action === 'update') list = list.map((r) => (r.id === body.id ? { ...body.row, id: r.id, who, at: r.at } : r));
+  if (body.action === 'delete') list = list.filter((r) => r.id !== body.id);
+  store.set(demoKey(), JSON.stringify(list));
+  return Promise.resolve({ ok: true, records: list });
+}
+
+async function api(body) {
+  if (DEMO) return demoApi(body);
+  const pin = store.get(PIN_KEY);
+  if (!pin) { askPin(); throw new Error('PIN이 필요해.'); }
+  busy(body.action === 'list' ? '불러오는 중이에요…' : '저장하는 중이에요…');
+  let json;
+  try {
+    const res = await fetch(CONFIG.API_URL, { method: 'POST', body: JSON.stringify({ ...body, who, pin }) });
+    json = await res.json();
+  } catch {
+    throw new Error('인터넷 연결을 확인해 줘.');
+  } finally {
+    busy(null);
+  }
+  if (!json.ok) {
+    if (json.error === 'PIN') { store.del(PIN_KEY); askPin('PIN이 맞지 않아요.'); }
+    const msgs = {
+      PIN: 'PIN이 맞지 않아요.', NO_SETUP: '구글 시트 준비가 아직 안 됐어요. 엄마 아빠에게 말해 줘.',
+      BAD_ROW: '적은 내용을 다시 확인해 줘.', BAD_ID: '이미 지워진 기록이에요. 새로고침해 줘.', BAD_WHO: '누구인지 다시 골라 줘.',
+    };
+    throw new Error(msgs[json.error] || '저장하지 못했어요. (' + json.error + ')');
+  }
+  return json;
+}
+
+let busyN = 0;
+function busy(label) {
+  busyN = Math.max(0, busyN + (label ? 1 : -1));
+  let chip = $('busyChip');
+  if (!chip) { chip = el('div', { id: 'busyChip', class: 'busy-chip', role: 'status', 'aria-live': 'polite' }); document.body.append(chip); }
+  chip.classList.toggle('on', busyN > 0);
+  if (label) chip.replaceChildren(el('span', { class: 'spin', 'aria-hidden': 'true' }), label);
+}
+
+function setData(r) {
+  records = (r.records || []).map((x) => ({
+    ...x, date: normDate(x.date), start: normTime(x.start), promise: normTime(x.promise), end: normTime(x.end),
+  })).filter((x) => x.date && x.start && x.promise);
+}
+
+async function load() {
+  loaded = false; render();
+  try {
+    setData(await api({ action: 'list' }));
+    setBanner();
+  } catch (e) {
+    setBanner('기록을 불러오지 못했어요: ' + e.message, true);
+  }
+  loaded = true;
+  render();
+}
+
+async function mutate(body, msgEl, okText) {
+  try {
+    setData(await api(body));
+    if (msgEl) setMsg(msgEl, okText, 'ok');
+    render();
+    return true;
+  } catch (e) {
+    if (msgEl) setMsg(msgEl, e.message, 'bad');
+    return false;
+  }
+}
+
+function setBanner(text, isErr) {
+  const b = $('banner'); b.replaceChildren();
+  if (SAMPLE != null) b.append(el('div', { class: 'banner' }, '샘플 모드예요. 연습용 예시 기록이에요. 여기서 적은 건 이 기기에만 저장돼요.'));
+  else if (DEMO) b.append(el('div', { class: 'banner' }, '체험 모드예요. 기록이 이 기기에만 저장돼요. app.js의 API_URL을 채우면 구글 시트에 저장돼요.'));
+  if (text) b.append(el('div', { class: 'banner' + (isErr ? ' err' : '') }, text));
+}
+
+/* ===== 누구야? ===== */
+function choose(p) {
+  who = p;
+  store.set(WHO_KEY, p);
+  store.del(PIN_KEY);
+  records = [];
+  loaded = false;
+  if (DEMO) load(); else askPin();
+  render();
+}
+function switchPerson() {
+  $('bgPanel').hidden = true;
+  who = null;
+  store.del(WHO_KEY);
+  store.del(PIN_KEY);
+  records = [];
+  closeRec();
+  render();
+}
+
+/* ===== 화면 ===== */
+function render() {
+  const t = todayStr();
+  $('today').textContent = `${+t.slice(0, 4)}년 ${+t.slice(5, 7)}월 ${+t.slice(8, 10)}일 ${dayName(t)}요일`;
+  const bg = who ? store.get(BG_KEY + who) : null;
+  document.body.className = (who ? CLS[who] : '') + (bg ? ' has-bg' : '');
+  $('bgLayer').style.setProperty('--bg-img', bg ? `url("${bg}")` : 'none');
+  applyBg(bg);
+  $('bgLinks').replaceChildren(...(who ? [
+    el('button', { class: 'link', type: 'button', onclick: () => $('bgFile').click() }, '🖼️ 배경 사진 바꾸기'),
+    bg ? el('button', { class: 'link', type: 'button', onclick: openBgPanel }, '🎚️ 크기·위치 조절') : null,
+    bg ? el('button', { class: 'link', type: 'button', onclick: () => { store.del(BG_KEY + who); store.del(BGPOS_KEY + who); $('bgPanel').hidden = true; render(); } }, '배경 사진 지우기') : null,
+  ] : []));
+  const me = $('me'); me.replaceChildren();
+  const app = $('app');
+  if (!who) {
+    app.replaceChildren(el('section', { class: 'pick' },
+      el('h2', {}, '누구야?'),
+      el('p', {}, '자기 이름을 눌러 줘. 자기 기록만 보여.'),
+      el('div', { class: 'people' }, PEOPLE.map((p) => el('button', { class: 'person ' + CLS[p], type: 'button', onclick: () => choose(p) }, el('span', { 'aria-hidden': 'true' }, p === '우빈' ? '💚' : '💗'), p)))));
+    return;
+  }
+  me.append(el('span', { class: 'name' }, who), el('button', { class: 'small-btn', type: 'button', onclick: switchPerson }, '바꾸기'));
+  if (!loaded) { app.replaceChildren(el('div', { class: 'loading-box' }, el('span', { class: 'spin dark', 'aria-hidden': 'true' }), '불러오는 중이에요…')); return; }
+  const doing = records.filter((r) => !r.end).sort((a, b) => (a.date + a.start < b.date + b.start ? -1 : 1));
+  app.replaceChildren(
+    ...doing.map(doingCard),
+    el('button', { class: 'primary big-add', type: 'button', onclick: () => openRec() }, '+ 기록하기'),
+    compareCard(t),
+    listCard(t));
+}
+
+// 아직 하는 중인 기록: "지금 끝났어" 한 번으로 실제 끝 시각 넣기
+function doingCard(r) {
+  const msg = el('div', { class: 'msg' });
+  const t = todayStr();
+  return el('section', { class: 'now', 'aria-label': '하는 중' },
+    el('div', {},
+      el('div', { class: 't' }, `${KIND_ICON[r.kind]} ${r.kind} 하는 중`),
+      el('div', { class: 's' }, `${r.date === t ? '' : dayLabel(r.date, t) + ' '}${clock(r.start)}에 시작 · 약속은 ${clock(r.promise)}까지`)),
+    el('div', {},
+      el('button', {
+        class: 'go', type: 'button',
+        onclick: async (e) => {
+          const row = { date: r.date, kind: r.kind, start: r.start, promise: r.promise, end: nowHM() };
+          if (r.date !== todayStr()) return openRec(r); // 지난 날 기록은 시각을 직접 적어야 한다
+          const err = check(row, todayStr(), nowHM());
+          if (err) return setMsg(msg, err, 'bad');
+          e.target.disabled = true;
+          const ok = await mutate({ action: 'update', id: r.id, row }, null);
+          if (!ok) { e.target.disabled = false; setMsg(msg, '저장하지 못했어. 다시 눌러 줘.', 'bad'); }
+        },
+      }, '지금 끝났어'),
+      el('div', { style: 'text-align:center' }, el('button', { class: 'link', type: 'button', onclick: () => openRec(r) }, '고치기'))),
+    msg);
+}
+
+// 오늘 한 시간 vs 지난 7일 하루 평균
+function compareCard(t) {
+  const c = compare(records, t);
+  const diffText = (a, b) => (a > b ? `평균보다 ${dur(a - b)} 더 했어요` : a < b ? `평균보다 ${dur(b - a)} 덜 했어요` : '평균이랑 같아요');
+  const diffCls = (a, b) => (a > b ? 'over' : a < b ? 'kept' : 'same');
+  const max = Math.max(1, ...KINDS.map((k) => Math.max(c.today[k], c.avg[k])));
+  const w = (v) => `${((v / max) * 100).toFixed(1)}%`;
+  const card = el('section', { class: 'card' },
+    el('div', { class: 'cmp-head' },
+      el('div', {}, el('h2', { style: 'margin:0' }, '오늘 한 시간'), el('div', { class: 'big num' }, dur(c.today['합계']))),
+      c.hasPast ? el('div', { class: 'muted' }, `지난 7일 하루 평균 ${dur(c.avg['합계'])}`) : null),
+    c.hasPast
+      ? el('div', { class: 'verdict ' + diffCls(c.today['합계'], c.avg['합계']) }, diffText(c.today['합계'], c.avg['합계']))
+      : el('p', { class: 'muted' }, '지난 7일 기록이 아직 없어서 평균을 낼 수 없어. 며칠 기록하면 평균이랑 비교해 줄게!'));
+  if (c.hasPast) {
+    card.append(
+      el('div', { class: 'legend' }, el('span', {}, el('span', { class: 'dot t' }), '오늘'), el('span', {}, el('span', { class: 'dot a' }), '지난 7일 하루 평균')),
+      el('div', { class: 'rows' }, KINDS.map((k) => el('div', { class: 'crow', role: 'img', 'aria-label': `${k}: 오늘 ${dur(c.today[k])}, 평균 ${dur(c.avg[k])}. ${diffText(c.today[k], c.avg[k])}` },
+        el('div', { class: 'k' }, `${KIND_ICON[k]} ${k}`),
+        el('div', { class: 'bar' }, el('div', { class: 'track' }, el('div', { class: 'fill t', style: `width:${w(c.today[k])}` })), el('span', { class: 'v num' }, `오늘 ${dur(c.today[k])}`)),
+        el('div', { class: 'bar' }, el('div', { class: 'track' }, el('div', { class: 'fill a', style: `width:${w(c.avg[k])}` })), el('span', { class: 'v num muted' }, `평균 ${dur(c.avg[k])}`)),
+        el('div', { class: 'd ' + diffCls(c.today[k], c.avg[k]) }, diffText(c.today[k], c.avg[k]))))));
+  }
+  return card;
+}
+
+// 날짜별 기록 (최근 날짜부터)
+function listCard(t) {
+  const dates = [...new Set(records.map((r) => r.date))].sort().reverse();
+  const shown = dates.slice(0, ui.days);
+  const body = el('div', {});
+  for (const d of shown) {
+    body.append(el('div', { class: 'day-h' }, dayLabel(d, t)));
+    records.filter((r) => r.date === d).sort((a, b) => (a.start < b.start ? 1 : -1)).forEach((r) => body.append(recRow(r)));
+  }
+  return el('section', { class: 'card' },
+    el('h2', {}, '기록'),
+    dates.length ? body : el('div', { class: 'empty' }, '아직 기록이 없어. "+ 기록하기"를 눌러 봐!'),
+    dates.length > ui.days ? el('button', { class: 'small-btn', type: 'button', style: 'margin-top:10px;width:100%', onclick: () => { ui.days += 7; render(); } }, '더 보기') : null,
+    el('div', { class: 'msg', id: 'listMsg' }));
+}
+
+function recRow(r) {
+  const m = minutes(r), over = overBy(r);
+  const tag = r.end == null || r.end === ''
+    ? el('span', { class: 'tag doing' }, '⏳ 하는 중')
+    : over > 0 ? el('span', { class: 'tag over' }, `⏰ ${dur(over)} 더 했어요`) : el('span', { class: 'tag kept' }, '👍 약속 지킴');
+  return el('div', { class: 'rec' },
+    el('div', { class: 'ic', 'aria-hidden': 'true' }, KIND_ICON[r.kind]),
+    el('div', { class: 'main' }, `${r.kind} · ${clock(r.start)} ~ ${r.end ? clock(r.end) : '하는 중'}${m != null ? ` (${dur(m)})` : ''}`),
+    el('div', { class: 'right' }, tag, el('div', {},
+      el('button', { class: 'link', type: 'button', onclick: () => openRec(r) }, '고치기'),
+      el('button', { class: 'link', type: 'button', onclick: () => removeRec(r) }, '지우기'))),
+    el('div', { class: 'sub' }, `약속: ${clock(r.promise)}까지`));
+}
+
+async function removeRec(r) {
+  if (!confirm(`${dayLabel(r.date, todayStr())} ${clock(r.start)} ${r.kind} 기록을 지울까?`)) return;
+  await mutate({ action: 'delete', id: r.id }, $('listMsg'), '지웠어.');
+}
+
+/* ===== 시각 고르기 (오전/오후 · 시 · 분) =====
+ * <input type="time">은 기기 언어에 따라 AM/PM으로 나와서 직접 만든다. 분은 숫자로 직접 적는다(우빈이가 정함).
+ * 고른 값은 숨은 칸(name=start 등)에 'HH:mm'으로 들어간다. 하나라도 비었거나 분이 0~59가 아니면 빈칸이고 box.bad가 참 */
+function makeTimePicker(box) {
+  const name = box.dataset.name;
+  const hidden = el('input', { type: 'hidden', name });
+  const opt = (v, t) => el('option', { value: v }, t);
+  const ap = el('select', { 'aria-label': '오전 오후' }, opt('', '--'), opt('am', '오전'), opt('pm', '오후'));
+  const hh = el('select', { 'aria-label': '시' }, opt('', '--'), Array.from({ length: 12 }, (_, i) => opt(String(i + 1), `${i + 1}시`)));
+  const mm = el('input', { type: 'text', inputmode: 'numeric', maxlength: '2', 'aria-label': '분', placeholder: '0' });
+  const mmBox = el('label', { class: 'mm' }, mm, el('span', {}, '분'));
+  const sync = () => {
+    const m = mm.value.trim();
+    box.bad = m !== '' && !(/^\d{1,2}$/.test(m) && Number(m) <= 59);
+    if (!ap.value || !hh.value || m === '' || box.bad) { hidden.value = ''; return; }
+    const h = (Number(hh.value) % 12) + (ap.value === 'pm' ? 12 : 0);
+    hidden.value = `${pad(h)}:${pad(Number(m))}`;
+  };
+  [ap, hh].forEach((x) => x.addEventListener('change', sync));
+  mm.addEventListener('input', sync);
+  box.replaceChildren(ap, hh, mmBox, hidden);
+  box.setTime = (v) => {
+    if (!v) { ap.value = hh.value = mm.value = ''; sync(); return; }
+    const h = Number(v.slice(0, 2));
+    ap.value = h < 12 ? 'am' : 'pm';
+    hh.value = String(h % 12 === 0 ? 12 : h % 12);
+    mm.value = String(Number(v.slice(3, 5)));
+    sync();
+  };
+}
+document.querySelectorAll('.tp').forEach(makeTimePicker);
+const setTime = (name, v) => document.querySelector(`.tp[data-name="${name}"]`).setTime(v);
+
+/* ===== 적기 / 고치기 창 ===== */
+const form = { kind: '', editId: null };
+
+function openRec(rec) {
+  const f = $('recForm');
+  form.editId = rec ? rec.id : null;
+  form.kind = rec ? rec.kind : '';
+  const now = nowHM();
+  f.date.value = rec ? rec.date : todayStr();
+  f.date.max = todayStr();
+  setTime('start', rec ? rec.start : now);
+  setTime('promise', rec ? rec.promise : '');
+  setTime('end', rec ? rec.end : '');
+  $('recTitle').textContent = rec ? '기록 고치기' : '기록하기';
+  setMsg($('recMsg'), '');
+  paintKinds();
+  $('recSheet').hidden = false;
+}
+function closeRec() { $('recSheet').hidden = true; }
+
+function paintKinds() {
+  $('kindSeg').replaceChildren(...KINDS.map((k) => el('button', {
+    type: 'button', 'aria-pressed': String(form.kind === k), onclick: () => { form.kind = k; paintKinds(); },
+  }, el('span', { 'aria-hidden': 'true' }, KIND_ICON[k]), k)));
+}
+$('endNow').addEventListener('click', () => setTime('end', nowHM()));
+
+$('recForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = ev.target, msg = $('recMsg');
+  const row = { date: f.date.value, kind: form.kind, start: f.start.value, promise: f.promise.value, end: f.end.value };
+  if ([...document.querySelectorAll('.tp')].some((b) => b.bad)) return setMsg(msg, '분은 0부터 59까지 숫자로 적어 줘.', 'bad');
+  const err = check(row, todayStr(), nowHM());
+  if (err) return setMsg(msg, err, 'bad');
+  const btn = $('recSubmit'); btn.disabled = true;
+  setMsg(msg, '저장하는 중…');
+  const body = form.editId ? { action: 'update', id: form.editId, row } : { action: 'add', row };
+  const ok = await mutate(body, msg, form.editId ? '고쳤어.' : '저장했어!');
+  btn.disabled = false;
+  if (ok) setTimeout(closeRec, 700);
+});
+$('recSheet').addEventListener('click', (e) => { if (e.target === $('recSheet') || e.target.closest('[data-close]')) closeRec(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeRec(); });
+
+/* ===== 배경 사진 =====
+ * 사진은 이 기기(localStorage)에만 저장한다. 인터넷(저장소, 구글 시트)에는 올리지 않는다.
+ * 사람마다 따로. 너무 크면 저장이 안 되므로 긴 쪽 1600px, JPEG로 줄인다 */
+const BG_KEY = 'playtime-bg-';
+$('bgFile').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file || !who) return;
+  const img = new Image();
+  const url = URL.createObjectURL(file);
+  img.onload = () => {
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    try { localStorage.setItem(BG_KEY + who, c.toDataURL('image/jpeg', 0.8)); store.del(BGPOS_KEY + who); }
+    catch { alert('사진이 너무 커서 저장하지 못했어. 다른 사진을 골라 줘.'); return; }
+    render();
+    openBgPanel();
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); alert('이 사진은 열 수 없어. 다른 사진을 골라 줘.'); };
+  img.src = url;
+});
+
+/* 크기·위치: 크기 100 = 사진 전체가 보이는 크기, 400 = 그 4배. 좌우·위아래는 0~100%. 사람마다 이 기기에 저장 */
+const BGPOS_KEY = 'playtime-bgpos-';
+const BG_DEFAULT = { z: 100, x: 50, y: 50 };
+const bgSize = { src: '', w: 0, h: 0 };
+function bgPos() {
+  try { return { ...BG_DEFAULT, ...JSON.parse(store.get(BGPOS_KEY + who) || '{}') }; } catch { return { ...BG_DEFAULT }; }
+}
+function applyBg(bg) {
+  const box = document.querySelector('#bgLayer .img');
+  if (!bg) return;
+  if (bgSize.src !== bg) { // 사진 원래 크기를 알아야 배율을 계산할 수 있다
+    const im = new Image();
+    im.onload = () => { bgSize.src = bg; bgSize.w = im.naturalWidth; bgSize.h = im.naturalHeight; applyBg(bg); };
+    im.src = bg;
+    return;
+  }
+  const p = bgPos();
+  const k = Math.min(innerWidth / bgSize.w, innerHeight / bgSize.h) * (p.z / 100);
+  box.style.backgroundSize = `${Math.round(bgSize.w * k)}px ${Math.round(bgSize.h * k)}px`;
+  box.style.backgroundPosition = `${p.x}% ${p.y}%`;
+}
+function openBgPanel() {
+  const p = bgPos();
+  $('bgZ').value = p.z; $('bgX').value = p.x; $('bgY').value = p.y;
+  $('bgPanel').hidden = false;
+}
+function saveBgPos() {
+  store.set(BGPOS_KEY + who, JSON.stringify({ z: +$('bgZ').value, x: +$('bgX').value, y: +$('bgY').value }));
+  applyBg(store.get(BG_KEY + who));
+}
+['bgZ', 'bgX', 'bgY'].forEach((id) => $(id).addEventListener('input', saveBgPos));
+$('bgReset').addEventListener('click', () => { store.del(BGPOS_KEY + who); openBgPanel(); applyBg(store.get(BG_KEY + who)); });
+$('bgDone').addEventListener('click', () => { $('bgPanel').hidden = true; });
+addEventListener('resize', () => { if (who) applyBg(store.get(BG_KEY + who)); });
+
+/* ===== PIN ===== */
+function pinDialog({ title, note }) {
+  return new Promise((resolve) => {
+    const input = el('input', { type: 'password', inputmode: 'numeric', maxlength: '12', autocomplete: 'off', 'aria-label': 'PIN' });
+    const ov = el('div', { class: 'overlay pin' },
+      el('form', { class: 'dialog', onsubmit: (e) => { e.preventDefault(); if (input.value) { ov.remove(); resolve(input.value); } } },
+        el('h2', {}, title),
+        el('div', { style: 'color:var(--muted);font-size:15px' }, note),
+        input,
+        el('button', { class: 'primary', type: 'submit' }, '확인'),
+        el('div', { style: 'text-align:center;margin-top:8px' }, el('button', { class: 'link', type: 'button', onclick: () => { ov.remove(); resolve(null); } }, '다른 사람 고르기'))));
+    document.body.append(ov);
+    input.focus();
+  });
+}
+async function askPin(note) {
+  if (DEMO || !who || document.querySelector('.overlay.pin')) return;
+  const pin = await pinDialog({ title: `${who} PIN`, note: note || `${who} PIN을 입력해 줘. 이 기기에서는 한 번만 입력하면 돼.` });
+  if (pin == null) return switchPerson();
+  store.set(PIN_KEY, pin);
+  load();
+}
+
+/* ===== 시작 ===== */
+setBanner();
+render();
+if (who) { if (DEMO || store.get(PIN_KEY)) load(); else askPin(); }
+// 날짜가 바뀌면(자정) 화면을 다시 계산
+let shownDay = todayStr();
+setInterval(() => { if (shownDay !== todayStr()) { shownDay = todayStr(); render(); } }, 60000);

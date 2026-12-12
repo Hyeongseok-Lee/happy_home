@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "우빈·윤서의 게임·만화 시간 기록!",
+  "short_name": "시간 기록",
+  "description": "게임, 유튜브, 만화 영상을 한 시간을 적는 기록장",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f4fa",
+  "theme_color": "#f6f4fa",
+  "icons": [
+    { "src": "icons/playtime-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/playtime-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
