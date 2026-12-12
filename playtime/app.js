@@ -198,7 +198,7 @@ function render() {
     el('button', { class: 'link', type: 'button', onclick: () => $('bgFile').click() }, '🖼️ 배경 사진 바꾸기'),
     bg ? el('button', { class: 'link', type: 'button', onclick: openBgPanel }, '🎚️ 크기·위치 조절') : null,
     bg ? el('button', { class: 'link', type: 'button', onclick: () => { store.del(BG_KEY + who); store.del(BGPOS_KEY + who); $('bgPanel').hidden = true; render(); } }, '배경 사진 지우기') : null,
-  ] : []));
+  ].filter(Boolean) : []));
   const me = $('me'); me.replaceChildren();
   const app = $('app');
   if (!who) {
