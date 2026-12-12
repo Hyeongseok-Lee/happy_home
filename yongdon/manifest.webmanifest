@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "우빈이 용돈기입장",
+  "short_name": "기입장",
+  "description": "들어온 돈과 쓴 돈을 적는 용돈기입장",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eaf6f0",
+  "theme_color": "#eaf6f0",
+  "icons": [
+    { "src": "icons/yongdon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
