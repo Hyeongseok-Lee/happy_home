@@ -42,6 +42,15 @@ t('저장 전 검사', () => {
   assert.match(P.check({ ...ok, end: '15:00' }, '2026-12-12', '16:00'), /실제로 끝난 시각은/);
   assert.match(P.check(ok, '2026-12-12', '15:30'), /아직 안 됐어/);
   assert.strictEqual(P.check(ok, '2026-12-13', '09:00'), null); // 어제 기록은 지금 시각과 상관없음
+  for (const k of ['출력', '학교 과제', '기타']) assert.strictEqual(P.check({ ...ok, kind: k }, '2026-12-12', '16:00'), null); // 새 종류
+  assert.strictEqual(P.check({ ...ok, kind: '게임, 유튜브' }, '2026-12-12', '16:00'), null); // 여러 개
+  assert.match(P.check({ ...ok, kind: '유튜브, 게임' }, '2026-12-12', '16:00'), /골라/); // 순서가 다르면 안 됨(화면은 joinKinds로 맞춰 보냄)
+  assert.match(P.check({ ...ok, kind: '게임, 게임' }, '2026-12-12', '16:00'), /골라/);
+  assert.match(P.check({ ...ok, kind: '게임, 숙제' }, '2026-12-12', '16:00'), /골라/);
+  assert.strictEqual(P.joinKinds(['기타', '게임', '유튜브']), '게임, 유튜브, 기타');
+  assert.deepStrictEqual(P.kindsOf('게임, 유튜브'), ['게임', '유튜브']);
+  { const c3 = P.compare([R('2026-12-12', '게임, 유튜브', '15:00', '16:00', '16:00')], '2026-12-12'); assert.strictEqual(c3.today['게임'], 60); assert.strictEqual(c3.today['유튜브'], 60); assert.strictEqual(c3.today['합계'], 120); }
+  { const c2 = P.compare([R('2026-12-12', '학교 과제', '15:00', '15:30', '15:30'), R('2026-12-12', '게임', '16:00', '16:10', '16:10')], '2026-12-12'); assert.strictEqual(c2.today['학교 과제'], 30); assert.strictEqual(c2.today['합계'], 40); }
 });
 t('글자: 시간 길이, 시계', () => {
   assert.strictEqual(P.dur(0), '0분');

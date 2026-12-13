@@ -2,7 +2,7 @@
 const CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbxH02X_YxnPQOQQUGs2gV8VEU8KGO5liig47itz9uOlbNaZkYjDa3qP_dnTkVTV6Yql/exec', // Apps Script 웹 앱 URL (…/exec). 비워 두면 이 기기에만 저장하는 체험 모드
 };
-const { KINDS, KIND_ICON, PEOPLE, toMin, minutes, overBy, addMin, addDays, compare, check, dur, clock } = Play;
+const { KINDS, KIND_ICON, PEOPLE, kindsOf, joinKinds, toMin, minutes, overBy, addMin, addDays, compare, check, dur, clock } = Play;
 
 /* ===== 공통 ===== */
 const $ = (id) => document.getElementById(id);
@@ -26,6 +26,13 @@ const dayLabel = (d, t) => {
   return `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일 ${dayName(d)}요일`;
 };
 const CLS = { '우빈': 'woobin', '윤서': 'yunseo' };
+
+// 종류 아이콘. '기타'는 동그라미와 네모를 겹친 그림, 나머지는 이모지
+const OTHER_SVG = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="9" cy="9" r="8.5" fill="#f5a623"/><rect x="8" y="8" width="15.5" height="15.5" rx="2.5" fill="#3b82f6" fill-opacity=".85"/></svg>');
+const kindIcon = (k) => (k === '기타'
+  ? el('span', { class: 'ki', 'aria-hidden': 'true' }, el('img', { src: OTHER_SVG, alt: '', class: 'ki-img' }))
+  : el('span', { class: 'ki', 'aria-hidden': 'true' }, KIND_ICON[k] || ''));
+const kindIcons = (kind) => kindsOf(kind).map(kindIcon); // 여러 개 고른 기록은 아이콘도 여러 개
 
 function el(tag, attrs = {}, ...children) {
   const n = document.createElement(tag);
@@ -231,7 +238,7 @@ function doingCard(r) {
   const t = todayStr();
   return el('section', { class: 'now', 'aria-label': '하는 중' },
     el('div', {},
-      el('div', { class: 't' }, `${KIND_ICON[r.kind]} ${r.kind} 하는 중`),
+      el('div', { class: 't' }, kindIcons(r.kind), ` ${r.kind} 하는 중`),
       el('div', { class: 's' }, `${r.date === t ? '' : dayLabel(r.date, t) + ' '}${clock(r.start)}에 시작 · 약속은 ${clock(r.promise)}까지`)),
     el('div', {},
       el('button', {
@@ -268,7 +275,7 @@ function compareCard(t) {
     card.append(
       el('div', { class: 'legend' }, el('span', {}, el('span', { class: 'dot t' }), '오늘'), el('span', {}, el('span', { class: 'dot a' }), '지난 7일 하루 평균')),
       el('div', { class: 'rows' }, KINDS.map((k) => el('div', { class: 'crow', role: 'img', 'aria-label': `${k}: 오늘 ${dur(c.today[k])}, 평균 ${dur(c.avg[k])}. ${diffText(c.today[k], c.avg[k])}` },
-        el('div', { class: 'k' }, `${KIND_ICON[k]} ${k}`),
+        el('div', { class: 'k' }, kindIcon(k), ` ${k}`),
         el('div', { class: 'bar' }, el('div', { class: 'track' }, el('div', { class: 'fill t', style: `width:${w(c.today[k])}` })), el('span', { class: 'v num' }, `오늘 ${dur(c.today[k])}`)),
         el('div', { class: 'bar' }, el('div', { class: 'track' }, el('div', { class: 'fill a', style: `width:${w(c.avg[k])}` })), el('span', { class: 'v num muted' }, `평균 ${dur(c.avg[k])}`)),
         el('div', { class: 'd ' + diffCls(c.today[k], c.avg[k]) }, diffText(c.today[k], c.avg[k]))))));
@@ -298,7 +305,7 @@ function recRow(r) {
     ? el('span', { class: 'tag doing' }, '⏳ 하는 중')
     : over > 0 ? el('span', { class: 'tag over' }, `⏰ ${dur(over)} 더 했어요`) : el('span', { class: 'tag kept' }, '👍 약속 지킴');
   return el('div', { class: 'rec' },
-    el('div', { class: 'ic', 'aria-hidden': 'true' }, KIND_ICON[r.kind]),
+    el('div', { class: 'ic' + (kindsOf(r.kind).length > 1 ? ' many' : ''), 'aria-hidden': 'true' }, kindIcons(r.kind)),
     el('div', { class: 'main' }, `${r.kind} · ${clock(r.start)} ~ ${r.end ? clock(r.end) : '하는 중'}${m != null ? ` (${dur(m)})` : ''}`),
     el('div', { class: 'right' }, tag, el('div', {},
       el('button', { class: 'link', type: 'button', onclick: () => openRec(r) }, '고치기'),
@@ -345,12 +352,12 @@ document.querySelectorAll('.tp').forEach(makeTimePicker);
 const setTime = (name, v) => document.querySelector(`.tp[data-name="${name}"]`).setTime(v);
 
 /* ===== 적기 / 고치기 창 ===== */
-const form = { kind: '', editId: null };
+const form = { kinds: [], editId: null }; // 기록하기에서는 종류를 여러 개 고를 수 있다
 
 function openRec(rec) {
   const f = $('recForm');
   form.editId = rec ? rec.id : null;
-  form.kind = rec ? rec.kind : '';
+  form.kinds = rec ? kindsOf(rec.kind) : [];
   const now = nowHM();
   f.date.value = rec ? rec.date : todayStr();
   f.date.max = todayStr();
@@ -366,15 +373,16 @@ function closeRec() { $('recSheet').hidden = true; }
 
 function paintKinds() {
   $('kindSeg').replaceChildren(...KINDS.map((k) => el('button', {
-    type: 'button', 'aria-pressed': String(form.kind === k), onclick: () => { form.kind = k; paintKinds(); },
-  }, el('span', { 'aria-hidden': 'true' }, KIND_ICON[k]), k)));
+    type: 'button', 'aria-pressed': String(form.kinds.includes(k)),
+    onclick: () => { form.kinds = form.kinds.includes(k) ? form.kinds.filter((x) => x !== k) : [...form.kinds, k]; setMsg($('recMsg'), ''); paintKinds(); },
+  }, kindIcon(k), k)));
 }
 $('endNow').addEventListener('click', () => setTime('end', nowHM()));
 
 $('recForm').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const f = ev.target, msg = $('recMsg');
-  const row = { date: f.date.value, kind: form.kind, start: f.start.value, promise: f.promise.value, end: f.end.value };
+  const row = { date: f.date.value, kind: joinKinds(form.kinds), start: f.start.value, promise: f.promise.value, end: f.end.value };
   if ([...document.querySelectorAll('.tp')].some((b) => b.bad)) return setMsg(msg, '분은 0부터 59까지 숫자로 적어 줘.', 'bad');
   const err = check(row, todayStr(), nowHM());
   if (err) return setMsg(msg, err, 'bad');
@@ -418,7 +426,7 @@ function timerSetup() {
   paintQuick();
   hrs.addEventListener('input', () => { tset.h = hrs.value.trim(); paintQuick(); });
   mins.addEventListener('input', () => { tset.m = mins.value.trim(); paintQuick(); });
-  const kinds = KINDS.map((k) => el('button', { type: 'button', 'aria-pressed': String(tset.kind === k), onclick: () => { tset.kind = k; kinds.forEach((b, i) => b.setAttribute('aria-pressed', String(KINDS[i] === k))); } }, el('span', { 'aria-hidden': 'true' }, KIND_ICON[k]), k));
+  const kinds = KINDS.map((k) => el('button', { type: 'button', 'aria-pressed': String(tset.kind === k), onclick: () => { tset.kind = k; kinds.forEach((b, i) => b.setAttribute('aria-pressed', String(KINDS[i] === k))); } }, kindIcon(k), k));
   return el('section', { class: 'timer' },
     el('h2', {}, '⏰ 타이머'),
     el('div', { class: 'seg', role: 'group', 'aria-label': '무엇을 할 거야?' }, kinds),
@@ -430,7 +438,7 @@ function timerSetup() {
       onclick: () => {
         const start = tp.querySelector('input[type=hidden]').value;
         const m = total();
-        if (!tset.kind) return setMsg(msg, '게임, 유튜브, 만화 영상 중에 골라 줘.', 'bad');
+        if (!tset.kind) return setMsg(msg, '무엇을 할지 골라 줘.', 'bad');
         if (tp.bad || !start) return setMsg(msg, '시작 시각을 적어 줘. 분은 0부터 59까지 숫자로.', 'bad');
         if (toMin(start) > toMin(nowHM())) return setMsg(msg, '시작 시각이 아직 안 됐어. 지금이나 지금보다 앞의 시각을 적어 줘.', 'bad');
         if (Number.isNaN(m) || Number(tset.m) > 59) return setMsg(msg, '타이머 시간은 숫자로 적어 줘. 분은 0부터 59까지야.', 'bad');
@@ -450,7 +458,7 @@ function runningTimer(tm) {
   const msg = el('div', { class: 'msg' });
   const left = tm.endsAt - Date.now();
   return el('section', { class: 'timer' + (tm.rang ? ' rang' : '') },
-    el('h2', {}, tm.rang ? '🔔 시간이 다 됐어!' : `${KIND_ICON[tm.kind]} ${tm.kind} 타이머`),
+    el('h2', {}, ...(tm.rang ? ['🔔 시간이 다 됐어!'] : [kindIcon(tm.kind), ` ${tm.kind} 타이머`])),
     el('div', { class: 'countdown', id: 'tLeft', role: 'timer', 'aria-live': 'off' }, mmss(left)),
     el('p', { class: 'center muted' }, `${clock(tm.start)}에 시작 · ${dur(tm.mins)} 타이머 · 약속은 ${clock(tm.promise)}까지`),
     el('button', {

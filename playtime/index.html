@@ -138,6 +138,7 @@
   .rec { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
   .rec:last-child { border-bottom: 0; }
   .rec .ic { font-size: 26px; text-align: center; grid-row: span 2; }
+  .rec .ic.many { font-size: 17px; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
   .rec .main { font-weight: 700; }
   .rec .sub { font-size: 14px; color: var(--muted); }
   .rec .right { text-align: right; grid-row: span 2; }
@@ -156,6 +157,7 @@
   .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
   .seg button { border: 2px solid var(--field); background: #fff; border-radius: 14px; padding: 8px 4px; font-weight: 700; color: var(--muted); min-height: 64px; cursor: pointer; font-size: 16px; }
   .seg button span { display: block; font-size: 24px; line-height: 1.1; }
+  .ki-img { width: 1.15em; height: 1.15em; vertical-align: -0.18em; }
   .seg button[aria-pressed="true"] { border-color: var(--main); background: var(--soft); color: var(--deep); }
   .field { display: flex; flex-direction: column; font-size: 14px; color: var(--muted); gap: 4px; margin-bottom: 12px; flex: 1 1 140px; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -214,7 +216,8 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="recTitle">
     <div class="sheet-head"><h2 id="recTitle">기록하기</h2><button class="small-btn" type="button" data-close>닫기</button></div>
     <form id="recForm" autocomplete="off">
-      <div class="seg" id="kindSeg" role="group" aria-label="무엇을 했어?"></div>
+      <p class="hint" style="margin:0 0 6px">무엇을 했어? 여러 개 골라도 돼.</p>
+      <div class="seg" id="kindSeg" role="group" aria-label="무엇을 했어? 여러 개 골라도 돼"></div>
       <label class="field">날짜<input type="date" name="date"></label>
       <div class="row">
         <div class="field"><span id="startL">시작한 시각</span><div class="tp" data-name="start" role="group" aria-labelledby="startL"></div></div>

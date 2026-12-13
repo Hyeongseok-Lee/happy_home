@@ -97,10 +97,24 @@ test('고치기: 하는 중 → 끝난 시각 넣기, 적은시각은 그대로'
   assert.strictEqual(r.end, '15:50');
   assert.strictEqual(r.at, before);
 });
+test('새 종류(출력·학교 과제·기타)도 저장된다', () => {
+  for (const k of ['출력', '학교 과제', '기타', '게임, 유튜브', '유튜브, 학교 과제, 기타']) {
+    const before = wb({ action: 'list' }).records.map((r) => r.id);
+    const res = wb({ action: 'add', row: row({ kind: k }) });
+    assert.ok(res.ok, k);
+    const added = res.records.find((r) => !before.includes(r.id));
+    assert.strictEqual(added.kind, k);
+    assert.ok(wb({ action: 'delete', id: added.id }).ok); // 다음 시험에 영향 없게 지우기
+  }
+});
+
 test('잘못된 값은 BAD_ROW', () => {
   const bad = (o) => assert.strictEqual(wb({ action: 'add', row: row(o) }).error, 'BAD_ROW', JSON.stringify(o));
   bad({ date: '2026-12-13' });
   bad({ kind: '숙제' });
+  bad({ kind: '유튜브, 게임' });
+  bad({ kind: '게임, 게임' });
+  bad({ kind: '게임,' });
   bad({ start: '3:00' });
   bad({ promise: '14:00' });
   bad({ end: '14:59' });

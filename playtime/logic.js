@@ -4,9 +4,14 @@
  *   end가 비어 있으면 아직 하는 중이다.
  */
 (function (root) {
-  const KINDS = ['게임', '유튜브', '만화 영상'];
-  const KIND_ICON = { '게임': '🎮', '유튜브': '▶️', '만화 영상': '📺' };
+  const KINDS = ['게임', '유튜브', '만화 영상', '출력', '학교 과제', '기타'];
+  // '기타'는 맞는 이모지가 없어 화면(app.js의 kindIcon)에서 동그라미+네모 그림을 그린다. 여기 글자는 그림을 못 쓸 때 쓰는 대신 글자
+  const KIND_ICON = { '게임': '🎮', '유튜브': '▶️', '만화 영상': '📺', '출력': '🖨️', '학교 과제': '📖', '기타': '🔷' };
   const PEOPLE = ['우빈', '윤서'];
+
+  /* 한 기록에 종류를 여러 개 고를 수 있다(기록하기에서만). 시트에는 "게임, 유튜브"처럼 KINDS 순서로 쉼표로 이어 적는다 */
+  const kindsOf = (k) => String(k == null ? '' : k).split(',').map((s) => s.trim()).filter(Boolean);
+  const joinKinds = (arr) => KINDS.filter((k) => arr.indexOf(k) >= 0).join(', ');
 
   const isTime = (s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(s));
   const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s));
@@ -39,8 +44,12 @@
     for (const r of records) {
       const m = minutes(r);
       if (m == null) continue;
-      if (r.date === today) { t[r.kind] += m; t['합계'] += m; }
-      else if (r.date >= from && r.date < today) { past[r.kind] += m; past['합계'] += m; hasPast = true; }
+      // 종류를 여러 개 골랐으면 종류마다 그 시간을 다 넣고, 합계에도 종류마다 더한다(우빈이가 정함: 게임·유튜브 1시간 → 게임 1시간, 유튜브 1시간)
+      const ks = kindsOf(r.kind).filter((k) => KINDS.indexOf(k) >= 0);
+      const box = r.date === today ? t : r.date >= from && r.date < today ? past : null;
+      if (!box || !ks.length) continue;
+      for (const k of ks) { box[k] += m; box['합계'] += m; }
+      if (box === past) hasPast = true;
     }
     const avg = {};
     Object.keys(past).forEach((k) => { avg[k] = Math.round(past[k] / 7); });
@@ -52,7 +61,8 @@
   function check(r, today, now) {
     if (!isDate(r.date)) return '날짜를 골라 줘.';
     if (r.date > today) return '오늘보다 뒤의 날짜는 적을 수 없어.';
-    if (KINDS.indexOf(r.kind) < 0) return '게임, 유튜브, 만화 영상 중에 골라 줘.';
+    const ks = kindsOf(r.kind);
+    if (!ks.length || ks.some((k) => KINDS.indexOf(k) < 0) || joinKinds(ks) !== ks.join(', ')) return '무엇을 했는지 골라 줘.';
     if (!isTime(r.start)) return '시작한 시각을 적어 줘.';
     if (!isTime(r.promise)) return '약속한 끝 시각을 적어 줘.';
     if (toMin(r.promise) <= toMin(r.start)) return '약속한 끝 시각은 시작한 시각보다 뒤여야 해.';
@@ -78,7 +88,7 @@
     return `${ap} ${hh}시${m ? ` ${m}분` : ''}`;
   }
 
-  const api = { KINDS, KIND_ICON, PEOPLE, isTime, isDate, toMin, minutes, overBy, addMin, addDays, compare, check, dur, clock };
+  const api = { KINDS, KIND_ICON, PEOPLE, kindsOf, joinKinds, isTime, isDate, toMin, minutes, overBy, addMin, addDays, compare, check, dur, clock };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Play = api;
 })(this);

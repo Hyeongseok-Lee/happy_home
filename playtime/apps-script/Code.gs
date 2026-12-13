@@ -14,7 +14,7 @@ const TAB = '기록';
 // [JSON 키, 시트 머리글]. 읽을 때는 머리글 이름으로 칸을 찾으므로 칸 순서를 바꿔도 된다.
 const COLS = [['id', 'id'], ['who', '누구'], ['date', '날짜'], ['kind', '종류'], ['start', '시작'], ['promise', '약속끝'], ['end', '실제끝'], ['at', '적은시각']];
 const PIN_KEYS = { '우빈': 'PIN_WOOBIN', '윤서': 'PIN_YUNSEO' };
-const KINDS = ['게임', '유튜브', '만화 영상'];
+const KINDS = ['게임', '유튜브', '만화 영상', '출력', '학교 과제', '기타'];
 
 /* ===== 처음 한 번 실행 ===== */
 function setup() {
@@ -125,7 +125,10 @@ function cleanRow_(src) {
     start: String(src.start || ''), promise: String(src.promise || ''), end: String(src.end || ''),
   };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date) || r.date > today_()) return null;
-  if (KINDS.indexOf(r.kind) < 0) return null;
+  // 종류는 하나이거나 "게임, 유튜브"처럼 여러 개(KINDS 순서, 겹침 없이)
+  const ks = r.kind.split(',').map(function (s) { return s.trim(); });
+  if (!ks.length || ks.some(function (k) { return KINDS.indexOf(k) < 0; })) return null;
+  if (KINDS.filter(function (k) { return ks.indexOf(k) >= 0; }).join(', ') !== ks.join(', ')) return null;
   if (!isTime_(r.start) || !isTime_(r.promise) || toMin_(r.promise) <= toMin_(r.start)) return null;
   if (r.end && (!isTime_(r.end) || toMin_(r.end) <= toMin_(r.start))) return null;
   return r;
