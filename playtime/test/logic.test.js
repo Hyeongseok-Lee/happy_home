@@ -53,6 +53,12 @@ t('글자: 시간 길이, 시계', () => {
   assert.strictEqual(P.clock('00:30'), '오전 12시 30분');
   assert.strictEqual(P.clock('09:00'), '오전 9시');
 });
+t('시각에 분 더하기 (타이머 약속 끝 시각)', () => {
+  assert.strictEqual(P.addMin('15:00', 30), '15:30');
+  assert.strictEqual(P.addMin('15:45', 30), '16:15');
+  assert.strictEqual(P.addMin('23:30', 29), '23:59');
+  assert.strictEqual(P.addMin('23:30', 30), ''); // 자정을 넘으면 안 됨
+});
 t('날짜 더하기 (달·해 넘어가기)', () => {
   assert.strictEqual(P.addDays('2026-12-01', -1), '2026-11-30');
   assert.strictEqual(P.addDays('2026-12-31', 1), '2027-01-01');

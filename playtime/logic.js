@@ -17,6 +17,12 @@
   // 약속보다 더 한 분 (0 이하면 약속을 지킴, 하는 중이면 null)
   function overBy(r) { return r.end ? toMin(r.end) - toMin(r.promise) : null; }
 
+  // 'HH:mm'에 m분 더하기. 자정(24:00)을 넘으면 '' (하루 안에서만 기록하니까)
+  function addMin(t, m) {
+    const x = toMin(t) + m;
+    return x >= 24 * 60 ? '' : `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
+  }
+
   // yyyy-MM-dd에서 n일 전/후
   function addDays(d, n) {
     const t = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + n));
@@ -72,7 +78,7 @@
     return `${ap} ${hh}시${m ? ` ${m}분` : ''}`;
   }
 
-  const api = { KINDS, KIND_ICON, PEOPLE, isTime, isDate, toMin, minutes, overBy, addDays, compare, check, dur, clock };
+  const api = { KINDS, KIND_ICON, PEOPLE, isTime, isDate, toMin, minutes, overBy, addMin, addDays, compare, check, dur, clock };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Play = api;
 })(this);

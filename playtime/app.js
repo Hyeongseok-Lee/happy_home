@@ -2,7 +2,7 @@
 const CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbxH02X_YxnPQOQQUGs2gV8VEU8KGO5liig47itz9uOlbNaZkYjDa3qP_dnTkVTV6Yql/exec', // Apps Script 웹 앱 URL (…/exec). 비워 두면 이 기기에만 저장하는 체험 모드
 };
-const { KINDS, KIND_ICON, PEOPLE, toMin, minutes, overBy, addDays, compare, check, dur, clock } = Play;
+const { KINDS, KIND_ICON, PEOPLE, toMin, minutes, overBy, addMin, addDays, compare, check, dur, clock } = Play;
 
 /* ===== 공통 ===== */
 const $ = (id) => document.getElementById(id);
@@ -199,6 +199,12 @@ function render() {
     bg ? el('button', { class: 'link', type: 'button', onclick: openBgPanel }, '🎚️ 크기·위치 조절') : null,
     bg ? el('button', { class: 'link', type: 'button', onclick: () => { store.del(BG_KEY + who); store.del(BGPOS_KEY + who); $('bgPanel').hidden = true; render(); } }, '배경 사진 지우기') : null,
   ].filter(Boolean) : []));
+  const snd = who ? store.get(SOUND_KEY + who) : null;
+  $('soundLinks').replaceChildren(...(who ? [
+    el('button', { class: 'link', type: 'button', onclick: () => $('soundFile').click() }, '🔔 타이머 소리 바꾸기'),
+    el('button', { class: 'link', type: 'button', onclick: testSound }, '🔊 소리 들어 보기'),
+    snd ? el('button', { class: 'link', type: 'button', onclick: () => { store.del(SOUND_KEY + who); render(); } }, '기본 소리로') : null,
+  ].filter(Boolean) : []));
   const me = $('me'); me.replaceChildren();
   const app = $('app');
   if (!who) {
@@ -213,6 +219,7 @@ function render() {
   const doing = records.filter((r) => !r.end).sort((a, b) => (a.date + a.start < b.date + b.start ? -1 : 1));
   app.replaceChildren(
     ...doing.map(doingCard),
+    timerCard(),
     el('button', { class: 'primary big-add', type: 'button', onclick: () => openRec() }, '+ 기록하기'),
     compareCard(t),
     listCard(t));
@@ -381,6 +388,173 @@ $('recForm').addEventListener('submit', async (ev) => {
 $('recSheet').addEventListener('click', (e) => { if (e.target === $('recSheet') || e.target.closest('[data-close]')) closeRec(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeRec(); });
 
+/* ===== 타이머 =====
+ * "타이머 시작!"을 누르자마자 정한 분만큼 센다. 다 되면 소리가 한 번 울린다.
+ * 기록은 게임을 끝내고 "끝! 기록하기"를 누를 때 시작·약속 끝·실제 끝 시각을 한 번에 적는다.
+ * 타이머는 사람마다 이 기기에 저장해서, 새로고침하거나 앱을 다시 열어도 이어서 센다. */
+const TIMER_KEY = 'playtime-timer-';
+const tset = { kind: '', mins: '30' }; // 아직 시작 안 한 타이머의 설정
+const getTimer = () => { try { return JSON.parse(store.get(TIMER_KEY + who) || 'null'); } catch { return null; } };
+const putTimer = (t) => (t ? store.set(TIMER_KEY + who, JSON.stringify(t)) : store.del(TIMER_KEY + who));
+const mmss = (ms) => { const x = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(x / 3600), m = Math.floor((x % 3600) / 60), s = x % 60; return (h ? `${h}:${pad(m)}` : `${m}`) + `:${pad(s)}`; };
+
+function timerCard() {
+  const tm = getTimer();
+  return tm ? runningTimer(tm) : timerSetup();
+}
+
+function timerSetup() {
+  const msg = el('div', { class: 'msg' });
+  const tp = el('div', { class: 'tp', 'data-name': 'tstart', role: 'group', 'aria-labelledby': 'tstartL' });
+  makeTimePicker(tp);
+  tp.setTime(nowHM());
+  const mins = el('input', { type: 'text', inputmode: 'numeric', maxlength: '3', value: tset.mins, 'aria-label': '타이머 몇 분' });
+  const quick = [10, 20, 30, 60].map((n) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(tset.mins === String(n)), onclick: () => { tset.mins = String(n); mins.value = n; paintQuick(); } }, `${n}분`));
+  const paintQuick = () => quick.forEach((b, i) => b.setAttribute('aria-pressed', String(tset.mins === String([10, 20, 30, 60][i]))));
+  mins.addEventListener('input', () => { tset.mins = mins.value.trim(); paintQuick(); });
+  const kinds = KINDS.map((k) => el('button', { type: 'button', 'aria-pressed': String(tset.kind === k), onclick: () => { tset.kind = k; kinds.forEach((b, i) => b.setAttribute('aria-pressed', String(KINDS[i] === k))); } }, el('span', { 'aria-hidden': 'true' }, KIND_ICON[k]), k));
+  return el('section', { class: 'timer' },
+    el('h2', {}, '⏰ 타이머'),
+    el('div', { class: 'seg', role: 'group', 'aria-label': '무엇을 할 거야?' }, kinds),
+    el('div', { class: 'row' },
+      el('div', { class: 'field' }, el('span', { id: 'tstartL' }, '시작 시각'), tp),
+      el('div', { class: 'field' }, '타이머 시간', el('div', { class: 'mins-row' }, el('label', { class: 'mins' }, mins, el('span', {}, '분')), quick))),
+    el('button', {
+      class: 'primary', type: 'button',
+      onclick: () => {
+        const start = tp.querySelector('input[type=hidden]').value;
+        const m = Number(tset.mins);
+        if (!tset.kind) return setMsg(msg, '게임, 유튜브, 만화 영상 중에 골라 줘.', 'bad');
+        if (tp.bad || !start) return setMsg(msg, '시작 시각을 적어 줘. 분은 0부터 59까지 숫자로.', 'bad');
+        if (toMin(start) > toMin(nowHM())) return setMsg(msg, '시작 시각이 아직 안 됐어. 지금이나 지금보다 앞의 시각을 적어 줘.', 'bad');
+        if (!/^\d{1,3}$/.test(tset.mins) || m < 1 || m > 300) return setMsg(msg, '타이머는 1분부터 300분까지 숫자로 적어 줘.', 'bad');
+        const promise = addMin(start, m);
+        if (!promise) return setMsg(msg, '밤 12시를 넘는 타이머는 만들 수 없어.', 'bad');
+        unlockAudio();
+        putTimer({ kind: tset.kind, date: todayStr(), start, promise, mins: m, endsAt: Date.now() + m * 60000, rang: false });
+        keepAwake();
+        render();
+      },
+    }, '타이머 시작!'),
+    msg);
+}
+
+function runningTimer(tm) {
+  const msg = el('div', { class: 'msg' });
+  const left = tm.endsAt - Date.now();
+  return el('section', { class: 'timer' + (tm.rang ? ' rang' : '') },
+    el('h2', {}, tm.rang ? '🔔 시간이 다 됐어!' : `${KIND_ICON[tm.kind]} ${tm.kind} 타이머`),
+    el('div', { class: 'countdown', id: 'tLeft', role: 'timer', 'aria-live': 'off' }, mmss(left)),
+    el('p', { class: 'center muted' }, `${clock(tm.start)}에 시작 · ${tm.mins}분 타이머 · 약속은 ${clock(tm.promise)}까지`),
+    el('button', {
+      class: 'primary', type: 'button',
+      onclick: async (e) => {
+        const now = nowHM();
+        const row = { date: tm.date, kind: tm.kind, start: tm.start, promise: tm.promise, end: now };
+        if (tm.date !== todayStr()) { putTimer(null); letSleep(); render(); return openRec({ ...row, end: '' }); } // 날짜가 바뀌었으면 끝 시각은 직접
+        if (toMin(now) <= toMin(tm.start)) return setMsg(msg, '아직 1분도 안 지났어. 조금 있다가 눌러 줘.', 'bad');
+        const err = check(row, todayStr(), now);
+        if (err) return setMsg(msg, err, 'bad');
+        e.target.disabled = true;
+        setMsg(msg, '저장하는 중…');
+        try {
+          setData(await api({ action: 'add', row }));
+          putTimer(null);
+          letSleep();
+          render();
+        } catch (er) {
+          e.target.disabled = false;
+          setMsg(msg, er.message, 'bad');
+        }
+      },
+    }, '🏁 끝! 기록하기'),
+    !tm.rang && IS_ANDROID ? el('button', { class: 'small-btn wide', type: 'button', onclick: () => setClockTimer(tm) }, '📱 시계 앱에도 맞추기 (시험 중)') : null,
+    el('div', { class: 'center' }, el('button', { class: 'link', type: 'button', onclick: () => { if (confirm('타이머를 취소할까? 기록은 남지 않아.')) { putTimer(null); letSleep(); render(); } } }, '타이머 취소')),
+    msg);
+}
+
+/* [시험 중] 태블릿 시계 앱에 남은 시간만큼 타이머 맞추기.
+ * 안드로이드 "타이머 맞춰 줘" 부탁(AlarmClock.ACTION_SET_TIMER)을 intent: 주소로 보낸다.
+ * 브라우저가 막으면 아무 일도 안 일어난다. 우빈이 갤럭시 태블릿에서 되는지 보고 남기거나 뺀다 */
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+function setClockTimer(tm) {
+  const sec = Math.max(1, Math.round((tm.endsAt - Date.now()) / 1000));
+  const msg = encodeURIComponent(`${tm.kind} 끝! (${clock(tm.promise)})`);
+  location.href = `intent:#Intent;action=android.intent.action.SET_TIMER;i.android.intent.extra.alarm.LENGTH=${sec};S.android.intent.extra.alarm.MESSAGE=${msg};B.android.intent.extra.alarm.SKIP_UI=true;end`;
+}
+
+// 1초마다 남은 시간 고치기. 다 되면 소리 한 번
+function tick() {
+  if (!who) return;
+  const tm = getTimer();
+  if (!tm) return;
+  const left = tm.endsAt - Date.now();
+  const box = $('tLeft');
+  if (box) box.textContent = mmss(left);
+  if (left <= 0 && !tm.rang) {
+    tm.rang = true;
+    putTimer(tm);
+    playAlarm();
+    letSleep();
+    render();
+  }
+}
+setInterval(tick, 1000);
+
+// 화면이 꺼지면 타이머가 멈출 수 있어서, 타이머가 도는 동안 화면을 켜 둔다 (되는 기기에서만)
+let wake = null;
+async function keepAwake() {
+  const tm = getTimer();
+  if (!tm || tm.rang || wake || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+  try { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } catch {}
+}
+function letSleep() { if (wake) { wake.release().catch(() => {}); wake = null; } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); tick(); } });
+
+/* ===== 타이머 소리 =====
+ * 고른 소리 파일은 배경 사진처럼 이 기기(localStorage)에만 저장한다. 없으면 직접 만든 "띠리링" 소리.
+ * 휴대폰·태블릿은 사람이 버튼을 누른 뒤에만 소리를 낼 수 있어서, "타이머 시작!"을 누를 때 소리를 미리 깨워 둔다 */
+const SOUND_KEY = 'playtime-sound-';
+let actx = null;
+const sound = { src: null, buf: null };
+function unlockAudio() {
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch { actx = null; }
+  return loadSound();
+}
+async function loadSound() {
+  const d = who ? store.get(SOUND_KEY + who) : null;
+  if (!actx || sound.src === d) return;
+  sound.src = d; sound.buf = null;
+  if (!d) return;
+  try { sound.buf = await actx.decodeAudioData(await (await fetch(d)).arrayBuffer()); } catch { sound.buf = null; }
+}
+async function playAlarm() {
+  await unlockAudio();
+  if (!actx) return;
+  if (sound.buf) { const s = actx.createBufferSource(); s.buffer = sound.buf; s.connect(actx.destination); s.start(); return; }
+  const t0 = actx.currentTime + 0.05; // 기본 소리: 띠-리링 세 번
+  [0, 0.45, 0.9].forEach((dt) => [880, 1175].forEach((f, j) => {
+    const o = actx.createOscillator(), g = actx.createGain(), st = t0 + dt + j * 0.13;
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, st); g.gain.exponentialRampToValueAtTime(0.4, st + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, st + 0.3);
+    o.connect(g); g.connect(actx.destination); o.start(st); o.stop(st + 0.35);
+  }));
+}
+function testSound() { playAlarm(); }
+$('soundFile').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file || !who) return;
+  if (file.size > 1500000) { alert('소리 파일이 너무 커. 1.5MB보다 작은 파일을 골라 줘.'); return; }
+  const rd = new FileReader();
+  rd.onload = () => {
+    try { localStorage.setItem(SOUND_KEY + who, rd.result); } catch { alert('소리 파일을 저장하지 못했어. 더 작은 파일을 골라 줘.'); return; }
+    render();
+    playAlarm(); // 고른 소리를 바로 들려 주기
+  };
+  rd.readAsDataURL(file);
+});
+
 /* ===== 배경 사진 =====
  * 사진은 이 기기(localStorage)에만 저장한다. 인터넷(저장소, 구글 시트)에는 올리지 않는다.
  * 사람마다 따로. 너무 크면 저장이 안 되므로 긴 쪽 1600px, JPEG로 줄인다 */
@@ -465,9 +639,10 @@ async function askPin(note) {
 }
 
 /* ===== 시작 ===== */
+// 타이머가 돌던 중에 다시 열었으면 화면 켜 두기를 다시 부탁
 setBanner();
 render();
-if (who) { if (DEMO || store.get(PIN_KEY)) load(); else askPin(); }
+if (who) { if (DEMO || store.get(PIN_KEY)) load(); else askPin(); keepAwake(); }
 // 날짜가 바뀌면(자정) 화면을 다시 계산
 let shownDay = todayStr();
 setInterval(() => { if (shownDay !== todayStr()) { shownDay = todayStr(); render(); } }, 60000);
