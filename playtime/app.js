@@ -393,7 +393,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeRec()
  * 기록은 게임을 끝내고 "끝! 기록하기"를 누를 때 시작·약속 끝·실제 끝 시각을 한 번에 적는다.
  * 타이머는 사람마다 이 기기에 저장해서, 새로고침하거나 앱을 다시 열어도 이어서 센다. */
 const TIMER_KEY = 'playtime-timer-';
-const tset = { kind: '', mins: '30' }; // 아직 시작 안 한 타이머의 설정
+const tset = { kind: '', h: '0', m: '30' }; // 아직 시작 안 한 타이머의 설정
 const getTimer = () => { try { return JSON.parse(store.get(TIMER_KEY + who) || 'null'); } catch { return null; } };
 const putTimer = (t) => (t ? store.set(TIMER_KEY + who, JSON.stringify(t)) : store.del(TIMER_KEY + who));
 const mmss = (ms) => { const x = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(x / 3600), m = Math.floor((x % 3600) / 60), s = x % 60; return (h ? `${h}:${pad(m)}` : `${m}`) + `:${pad(s)}`; };
@@ -408,26 +408,33 @@ function timerSetup() {
   const tp = el('div', { class: 'tp', 'data-name': 'tstart', role: 'group', 'aria-labelledby': 'tstartL' });
   makeTimePicker(tp);
   tp.setTime(nowHM());
-  const mins = el('input', { type: 'text', inputmode: 'numeric', maxlength: '3', value: tset.mins, 'aria-label': '타이머 몇 분' });
-  const quick = [10, 20, 30, 60].map((n) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(tset.mins === String(n)), onclick: () => { tset.mins = String(n); mins.value = n; paintQuick(); } }, `${n}분`));
-  const paintQuick = () => quick.forEach((b, i) => b.setAttribute('aria-pressed', String(tset.mins === String([10, 20, 30, 60][i]))));
-  mins.addEventListener('input', () => { tset.mins = mins.value.trim(); paintQuick(); });
+  // 타이머 시간: 시간 칸 + 분 칸 (초는 안 씀: 기록이 분까지라서)
+  const hrs = el('input', { type: 'text', inputmode: 'numeric', maxlength: '1', value: tset.h, 'aria-label': '타이머 몇 시간' });
+  const mins = el('input', { type: 'text', inputmode: 'numeric', maxlength: '2', value: tset.m, 'aria-label': '타이머 몇 분' });
+  const QUICK = [10, 20, 30, 60];
+  const total = () => (/^\d{0,2}$/.test(tset.h) && /^\d{0,2}$/.test(tset.m) ? Number(tset.h) * 60 + Number(tset.m) : NaN); // 빈 칸은 0
+  const quick = QUICK.map((n) => el('button', { type: 'button', class: 'chip', onclick: () => { tset.h = String(Math.floor(n / 60)); tset.m = String(n % 60); hrs.value = tset.h; mins.value = tset.m; paintQuick(); } }, dur(n)));
+  const paintQuick = () => quick.forEach((b, i) => b.setAttribute('aria-pressed', String(total() === QUICK[i])));
+  paintQuick();
+  hrs.addEventListener('input', () => { tset.h = hrs.value.trim(); paintQuick(); });
+  mins.addEventListener('input', () => { tset.m = mins.value.trim(); paintQuick(); });
   const kinds = KINDS.map((k) => el('button', { type: 'button', 'aria-pressed': String(tset.kind === k), onclick: () => { tset.kind = k; kinds.forEach((b, i) => b.setAttribute('aria-pressed', String(KINDS[i] === k))); } }, el('span', { 'aria-hidden': 'true' }, KIND_ICON[k]), k));
   return el('section', { class: 'timer' },
     el('h2', {}, '⏰ 타이머'),
     el('div', { class: 'seg', role: 'group', 'aria-label': '무엇을 할 거야?' }, kinds),
     el('div', { class: 'row' },
       el('div', { class: 'field' }, el('span', { id: 'tstartL' }, '시작 시각'), tp),
-      el('div', { class: 'field' }, '타이머 시간', el('div', { class: 'mins-row' }, el('label', { class: 'mins' }, mins, el('span', {}, '분')), quick))),
+      el('div', { class: 'field' }, '타이머 시간', el('div', { class: 'mins-row' }, el('label', { class: 'mins' }, hrs, el('span', {}, '시간')), el('label', { class: 'mins' }, mins, el('span', {}, '분')), quick))),
     el('button', {
       class: 'primary', type: 'button',
       onclick: () => {
         const start = tp.querySelector('input[type=hidden]').value;
-        const m = Number(tset.mins);
+        const m = total();
         if (!tset.kind) return setMsg(msg, '게임, 유튜브, 만화 영상 중에 골라 줘.', 'bad');
         if (tp.bad || !start) return setMsg(msg, '시작 시각을 적어 줘. 분은 0부터 59까지 숫자로.', 'bad');
         if (toMin(start) > toMin(nowHM())) return setMsg(msg, '시작 시각이 아직 안 됐어. 지금이나 지금보다 앞의 시각을 적어 줘.', 'bad');
-        if (!/^\d{1,3}$/.test(tset.mins) || m < 1 || m > 300) return setMsg(msg, '타이머는 1분부터 300분까지 숫자로 적어 줘.', 'bad');
+        if (Number.isNaN(m) || Number(tset.m) > 59) return setMsg(msg, '타이머 시간은 숫자로 적어 줘. 분은 0부터 59까지야.', 'bad');
+        if (m < 1 || m > 300) return setMsg(msg, '타이머는 1분부터 5시간까지 맞출 수 있어.', 'bad');
         const promise = addMin(start, m);
         if (!promise) return setMsg(msg, '밤 12시를 넘는 타이머는 만들 수 없어.', 'bad');
         unlockAudio();
@@ -445,7 +452,7 @@ function runningTimer(tm) {
   return el('section', { class: 'timer' + (tm.rang ? ' rang' : '') },
     el('h2', {}, tm.rang ? '🔔 시간이 다 됐어!' : `${KIND_ICON[tm.kind]} ${tm.kind} 타이머`),
     el('div', { class: 'countdown', id: 'tLeft', role: 'timer', 'aria-live': 'off' }, mmss(left)),
-    el('p', { class: 'center muted' }, `${clock(tm.start)}에 시작 · ${tm.mins}분 타이머 · 약속은 ${clock(tm.promise)}까지`),
+    el('p', { class: 'center muted' }, `${clock(tm.start)}에 시작 · ${dur(tm.mins)} 타이머 · 약속은 ${clock(tm.promise)}까지`),
     el('button', {
       class: 'primary', type: 'button',
       onclick: async (e) => {
@@ -468,14 +475,14 @@ function runningTimer(tm) {
         }
       },
     }, '🏁 끝! 기록하기'),
-    !tm.rang && IS_ANDROID ? el('button', { class: 'small-btn wide', type: 'button', onclick: () => setClockTimer(tm) }, '📱 시계 앱에도 맞추기 (시험 중)') : null,
+    !tm.rang && IS_ANDROID ? el('button', { class: 'small-btn wide', type: 'button', onclick: () => setClockTimer(tm) }, '📱 시계 앱에도 맞추기') : null,
     el('div', { class: 'center' }, el('button', { class: 'link', type: 'button', onclick: () => { if (confirm('타이머를 취소할까? 기록은 남지 않아.')) { putTimer(null); letSleep(); render(); } } }, '타이머 취소')),
     msg);
 }
 
-/* [시험 중] 태블릿 시계 앱에 남은 시간만큼 타이머 맞추기.
+/* 태블릿 시계 앱에 남은 시간만큼 타이머 맞추기.
  * 안드로이드 "타이머 맞춰 줘" 부탁(AlarmClock.ACTION_SET_TIMER)을 intent: 주소로 보낸다.
- * 브라우저가 막으면 아무 일도 안 일어난다. 우빈이 갤럭시 태블릿에서 되는지 보고 남기거나 뺀다 */
+ * 브라우저가 막으면 아무 일도 안 일어난다. 2026-12-13 우빈이 갤럭시 태블릿에서 되는 것을 확인했다 */
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
 function setClockTimer(tm) {
   const sec = Math.max(1, Math.round((tm.endsAt - Date.now()) / 1000));
