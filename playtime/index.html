@@ -90,6 +90,9 @@
   .timer .seg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .timer .row { margin-bottom: 4px; }
   .timer .row .field { flex: 1 1 280px; }
+  .timer .check { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 14px; font-weight: 700; cursor: pointer; }
+  .timer .check input { width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--main); }
+  .timer .check small { display: block; font-weight: 400; color: var(--muted); font-size: 13px; }
   .mins-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .mins { display: flex; align-items: center; gap: 4px; }
   .mins input { border: 1px solid var(--field); border-radius: 10px; padding: 8px 6px; min-height: 50px; width: 60px; text-align: center; font-size: 18px; color: var(--ink); background: #fff; }

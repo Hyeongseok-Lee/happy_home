@@ -404,6 +404,11 @@ const TIMER_KEY = 'playtime-timer-';
 const tset = { kind: '', h: '0', m: '30' }; // 아직 시작 안 한 타이머의 설정
 const getTimer = () => { try { return JSON.parse(store.get(TIMER_KEY + who) || 'null'); } catch { return null; } };
 const putTimer = (t) => (t ? store.set(TIMER_KEY + who, JSON.stringify(t)) : store.del(TIMER_KEY + who));
+// 타이머를 시작할 때 시계 앱 타이머도 같이 켤지 (이 기기에만, 사람마다 따로).
+// 시계 앱 타이머는 위쪽 알림줄에 남은 시간이 계속 보여서 유튜브 앱을 보면서도 확인할 수 있다.
+// 아직 고른 적이 없으면 윤서는 켜고 우빈이는 끈다.
+const AUTOCLOCK_KEY = 'playtime-autoclock-';
+const getAutoClock = () => { const v = store.get(AUTOCLOCK_KEY + who); return v == null ? who === '윤서' : v === '1'; };
 const mmss = (ms) => { const x = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(x / 3600), m = Math.floor((x % 3600) / 60), s = x % 60; return (h ? `${h}:${pad(m)}` : `${m}`) + `:${pad(s)}`; };
 
 function timerCard() {
@@ -433,6 +438,9 @@ function timerSetup() {
     el('div', { class: 'row' },
       el('div', { class: 'field' }, el('span', { id: 'tstartL' }, '시작 시각'), tp),
       el('div', { class: 'field' }, '타이머 시간', el('div', { class: 'mins-row' }, el('label', { class: 'mins' }, hrs, el('span', {}, '시간')), el('label', { class: 'mins' }, mins, el('span', {}, '분')), quick))),
+    IS_ANDROID ? el('label', { class: 'check' },
+      el('input', { type: 'checkbox', checked: getAutoClock(), onchange: (e) => store.set(AUTOCLOCK_KEY + who, e.target.checked ? '1' : '0') }),
+      el('span', {}, '시작하면 시계 앱 타이머도 같이 켜기', el('small', {}, '위쪽 알림줄에 남은 시간이 보여서 유튜브를 보면서도 알 수 있어'))) : null,
     el('button', {
       class: 'primary', type: 'button',
       onclick: () => {
@@ -446,9 +454,12 @@ function timerSetup() {
         const promise = addMin(start, m);
         if (!promise) return setMsg(msg, '밤 12시를 넘는 타이머는 만들 수 없어.', 'bad');
         unlockAudio();
-        putTimer({ kind: tset.kind, date: todayStr(), start, promise, mins: m, endsAt: Date.now() + m * 60000, rang: false });
+        const auto = IS_ANDROID && getAutoClock();
+        const tm = { kind: tset.kind, date: todayStr(), start, promise, mins: m, endsAt: Date.now() + m * 60000, rang: false, clockSet: auto };
+        putTimer(tm);
         keepAwake();
         render();
+        if (auto) setClockTimer(tm); // 버튼을 누른 바로 그때 보내야 브라우저가 막지 않는다
       },
     }, '타이머 시작!'),
     msg);
@@ -483,7 +494,8 @@ function runningTimer(tm) {
         }
       },
     }, '🏁 끝! 기록하기'),
-    !tm.rang && IS_ANDROID ? el('button', { class: 'small-btn wide', type: 'button', onclick: () => setClockTimer(tm) }, '📱 시계 앱에도 맞추기') : null,
+    !tm.rang && IS_ANDROID ? el('button', { class: 'small-btn wide', type: 'button', onclick: () => setClockTimer(tm) }, tm.clockSet ? '📱 시계 앱에 다시 맞추기' : '📱 시계 앱에도 맞추기') : null,
+    tm.clockSet && !tm.rang ? el('p', { class: 'center muted' }, '시계 앱 타이머도 켰어. 일찍 끝나면 시계 앱 타이머는 직접 꺼 줘.') : null,
     el('div', { class: 'center' }, el('button', { class: 'link', type: 'button', onclick: () => { if (confirm('타이머를 취소할까? 기록은 남지 않아.')) { putTimer(null); letSleep(); render(); } } }, '타이머 취소')),
     msg);
 }
