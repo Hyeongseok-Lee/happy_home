@@ -13,6 +13,8 @@
 
 - 주소: https://hyeongseok-lee.github.io/happy_home/allowance/
 - 샘플 모드(연습용 예시 기록): https://hyeongseok-lee.github.io/happy_home/allowance/?sample
+- 한도 더하기·환불(부모 PIN 필요): 서버 코드는 `allowance/apps-script/Bonus.gs`. 넣는 방법은 파일 맨 위 설명 참고. PIN이 든 `Code.gs`는 저장소에 없다.
+- 테스트: `node allowance/test/bonus.test.js`
 
 ## 공부 계획표 (study)
 우빈의 학습 계획(오늘 할 일, 전체 로드맵). 자세한 구조와 배포 방법은 [study/README.md](study/README.md).
